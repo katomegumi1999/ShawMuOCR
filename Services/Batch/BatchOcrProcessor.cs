@@ -30,7 +30,7 @@ public sealed class BatchOcrProcessor
     private readonly IOcrEngineFactory _engineFactory;
     private readonly ISettingsService _settingsService;
     private readonly ILoggerService? _logger;
-    private readonly IOcrTextSorter _textSorter = new DefaultOcrTextSorter();
+    private readonly IOcrTextSorter _textSorter;
     private CpuThrottleScheduler? _activeScheduler;
 
     public event Action<string>? LogProduced;
@@ -43,6 +43,11 @@ public sealed class BatchOcrProcessor
         _engineFactory = engineFactory ?? throw new ArgumentNullException(nameof(engineFactory));
         _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         _logger = logger;
+
+        // 与截图 OCR 共用同一套排版算法与同一份设置：批量结果和单张识别必须拼出一致的文本，
+        // 否则同一张图走批量与走截图会得到不同的换行，用户无法判断哪个是对的。
+        _textSorter = new DefaultOcrTextSorter(
+            () => OcrTextLayoutModes.Parse(settingsService.Current.Ocr.TextLayoutMode));
     }
 
     /// <summary>

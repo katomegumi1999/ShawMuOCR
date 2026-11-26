@@ -42,6 +42,7 @@ public sealed class OcrCoordinator : IOcrCoordinator
     private OcrState _currentState = OcrState.Idle;
     private string? _statusMessage = "就绪";
     private bool _disposed;
+    private bool _annotationEditorWarmed;
     private TranslateFloatingWindow? _activeTranslateWindow;
     private TranslateFloatingWindow? _activeOcrPopupWindow;
     private CancellationTokenSource? _translateCts;
@@ -160,6 +161,40 @@ public sealed class OcrCoordinator : IOcrCoordinator
     public void PreloadEngineInBackground(string scene = "启动预载", int delayMs = 0)
     {
         StartBackgroundWarmup(scene, delayMs);
+    }
+
+    /// <summary>
+    /// 预热截图标注窗口：在截屏遮罩期间隐形 Show 一个待交付实例，把平台窗口、渲染表面与工具栏首帧布局
+    /// 从「松手之后」挪到「之前」。协调器知道当前标注模式与虚拟桌面边界，故由这里统一下发。
+    /// 一个进程只焐一次（见方法内注释）；实例只活在本次截图流程内，取消框选或流程异常都会立刻真关闭。
+    /// </summary>
+    public void PrewarmAnnotationEditor(string scene = "后台预热", ScreenRect? virtualBounds = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // 只有第一次截图值得预热：建窗口那一下会把 Skia 字形缓存、渲染管线、图标与工具栏排版、
+        // 相关 IL 全部焐热，之后同样板窗口的装配只剩几十毫秒。每次遮罩都预热是白占 UI 线程，
+        // 还会把「隐形窗口 + 遮罩交接」这套易闪时序反复走一遍。
+        if (_annotationEditorWarmed)
+        {
+            return;
+        }
+
+        int mode = _settingsService?.Current.ScreenshotAnnotationMode ?? 0;
+        ScreenRect bounds;
+        try
+        {
+            bounds = virtualBounds ?? _captureService.GetVirtualScreenBounds();
+        }
+        catch
+        {
+            bounds = default;
+        }
+
+        if (ScreenshotEditorWindow.Prewarm(_logger, scene, mode, bounds, _settingsService))
+        {
+            _annotationEditorWarmed = true;
+        }
     }
 
     private bool TryRecoverFaultedEngine(out string errorMessage)
@@ -668,10 +703,14 @@ public sealed class OcrCoordinator : IOcrCoordinator
 
             if (_settingsService.Current.ShowCaptureImageNotification)
             {
+                string title = result.Truncated
+                    ? "长截图完成（已达高度上限）"
+                    : (result.ReachedBottom ? "长截图完成（已滚动至底部自动停止）" : "长截图完成");
+
                 ToastNotificationWindow.Show(
                     status,
                     TimeSpan.Zero,
-                    result.Truncated ? "长截图完成（已达高度上限）" : "长截图完成");
+                    title);
             }
 
             SessionCompleted?.Invoke(_currentSession);
@@ -695,6 +734,16 @@ public sealed class OcrCoordinator : IOcrCoordinator
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        // 原位遮罩已经铺在屏幕上：直接在原遮罩上重新框选，
+        // 不再抓一张包含旧遮罩的第二张全屏图，也不再叠一层新遮罩/新标注窗口。
+        if (Application.Current != null)
+        {
+            bool handedOff = Dispatcher.UIThread.CheckAccess()
+                ? ScreenshotEditorWindow.TryBeginReselectOnActiveInPlace()
+                : await Dispatcher.UIThread.InvokeAsync(ScreenshotEditorWindow.TryBeginReselectOnActiveInPlace);
+            if (handedOff) return;
+        }
+
         CheckAndTriggerWarmup();
 
         lock (_stateLock)
@@ -708,21 +757,33 @@ public sealed class OcrCoordinator : IOcrCoordinator
 
         try
         {
-            // 在进入框选截屏的同时在后台异步预热标注窗口。用户框选通常耗时数百毫秒至数秒，此时间足以完成离屏预热就绪
-            Dispatcher.UIThread.Post(() => ScreenshotEditorWindow.Prewarm(_logger, "截图标注"), DispatcherPriority.Background);
+            // 标注模式要在框选前确定：原位模式下遮罩不能一松手就销毁，
+            // 必须等原位标注窗口画出首帧后再退场，否则会露出一瞬未遮罩的桌面再重新盖上。
+            int annotateMode = _settingsService?.Current.ScreenshotAnnotationMode ?? 0;
+            bool isInPlace = annotateMode == 1;
+
+            var virtualBounds = _captureService.GetVirtualScreenBounds();
 
             // 立即销毁未消失的气泡通知，避免二次截屏时被截入画面或阻挡框选视线
             ToastNotificationWindow.Dismiss();
 
             // 1. 抓取物理全屏（包括所有显示器）
-            var virtualBounds = _captureService.GetVirtualScreenBounds();
             var fullScreenshot = _captureService.CaptureVirtualScreen();
 
             // 2. 唤起全屏选择遮罩交互，同时捕获裁剪图像与物理选区坐标
-            var selection = await _selectionService.SelectRegionExAsync(fullScreenshot, virtualBounds);
+            var selectionTask = _selectionService.SelectRegionExAsync(fullScreenshot, virtualBounds, holdOverlayUntilReleased: isInPlace);
+
+            // 遮罩线程已经跑起来了：它用自己的 STA 消息循环 + GDI 自绘，框选期间 UI 线程完全空闲。
+            // 趁这段时间把标注窗口（含整条工具栏）隐形预热好，松手后只剩灌图与改几何。
+            // 必须放在 SelectRegionExAsync 之后，否则预热的同步耗时会把遮罩的出现时间一起推迟。
+            PrewarmAnnotationEditor("遮罩期预热", virtualBounds);
+
+            var selection = await selectionTask;
 
             if (selection == null)
             {
+                // 用户 Esc 取消：待命的预热窗口没有交付对象，必须立刻真关闭，不能留一个看不见的窗口占着任务栏
+                ScreenshotEditorWindow.CancelPrewarm();
                 fullScreenshot.Dispose();
                 SetState(OcrState.Idle, "截屏已取消");
                 return;
@@ -736,25 +797,95 @@ public sealed class OcrCoordinator : IOcrCoordinator
             // 3. 在 UI 线程打开截图标注编辑器（将 fullScreenshot 的完整生命周期所有权交由编辑器闭环管理）
             void ShowEditor()
             {
-                var editor = new ScreenshotEditorWindow(
-                    selection.Image,
-                    _clipboardService,
-                    async img => await RunOcrAsync(img),
-                    async (img, bounds) => await PushTranslationPipelineAsync(img, bounds),
-                    _settingsService,
-                    _logger,
-                    selection.ScreenBounds,
-                    fullScreenshot: fullScreenshot,
-                    cropOffset: cropOffset,
-                    isPrewarm: false,
-                    longScreenshotCallback: async bounds => await StartLongScreenshotAsync(bounds),
-                    regionRecordCallback: bounds =>
-                    {
-                        RegionRecordingHandler?.Invoke(bounds);
-                        return Task.CompletedTask;
-                    });
-                editor.Show();
+                var openSw = System.Diagnostics.Stopwatch.StartNew();
+
+                Func<OcrImage, Task> ocrCallback = async img => await RunOcrAsync(img);
+                Func<OcrImage, ScreenRect, Task> translateCallback = async (img, bounds) => await PushTranslationPipelineAsync(img, bounds);
+                Func<ScreenRect, Task> longScreenshotCallback = async bounds => await StartLongScreenshotAsync(bounds);
+                Func<ScreenRect, Task> regionRecordCallback = bounds =>
+                {
+                    RegionRecordingHandler?.Invoke(bounds);
+                    return Task.CompletedTask;
+                };
+
+                // 优先复用遮罩期预热好的窗口；没赶上（用户松手太快）才退回新建窗口
+                var reused = ScreenshotEditorWindow.AcquirePrewarmed(annotateMode, _logger);
+                ScreenshotEditorWindow editor;
+                if (reused != null)
+                {
+                    editor = reused;
+                    editor.PrepareForCapture(
+                        selection.Image,
+                        _clipboardService,
+                        ocrCallback,
+                        translateCallback,
+                        _settingsService,
+                        _logger,
+                        selection.ScreenBounds,
+                        fullScreenshot,
+                        cropOffset,
+                        longScreenshotCallback,
+                        regionRecordCallback,
+                        isInPlace,
+                        virtualBounds);
+                }
+                else
+                {
+                    editor = new ScreenshotEditorWindow(
+                        selection.Image,
+                        _clipboardService,
+                        ocrCallback,
+                        translateCallback,
+                        _settingsService,
+                        _logger,
+                        selection.ScreenBounds,
+                        fullScreenshot: fullScreenshot,
+                        cropOffset: cropOffset,
+                        isPrewarm: false,
+                        longScreenshotCallback: longScreenshotCallback,
+                        regionRecordCallback: regionRecordCallback,
+                        isInPlace: isInPlace,
+                        virtualBounds: virtualBounds);
+                    editor.Show();
+                }
+                long preparedMs = openSw.ElapsedMilliseconds;
                 editor.Activate();
+                long shownMs = openSw.ElapsedMilliseconds;
+                _logger?.Info($"[截图标注] {(reused != null ? "复用预热窗口" : "新建窗口")}装配 {preparedMs} ms，激活 {shownMs - preparedMs} ms，合计 {shownMs} ms");
+
+                // 首帧前的心跳探针：区分「UI 线程被占用」与「合成器/DWM 在等待」。
+                // UI 线程若被占用，10ms 定时器会出现接近首帧时长的空档；若心跳均匀，则时间花在等待呈现上。
+                int beats = 0;
+                long lastBeat = openSw.ElapsedMilliseconds;
+                long maxGap = 0;
+                var probe = new DispatcherTimer(TimeSpan.FromMilliseconds(10), DispatcherPriority.Normal, (_, _) =>
+                {
+                    long now = openSw.ElapsedMilliseconds;
+                    long gap = now - lastBeat;
+                    if (gap > maxGap) maxGap = gap;
+                    lastBeat = now;
+                    beats++;
+                });
+                probe.Start();
+
+                // 记录真正的首帧时刻：用户「感觉等了一会儿」通常就是这一段（Render 在 UI 线程上执行）
+                editor.RequestAnimationFrame(_ =>
+                {
+                    long f1 = openSw.ElapsedMilliseconds;
+                    editor.RequestAnimationFrame(_ =>
+                    {
+                        long f2 = openSw.ElapsedMilliseconds;
+                        probe.Stop();
+                        _logger?.Info($"[截图标注] 首帧渲染 {f1} ms，第二帧 {f2} ms（期间 UI 心跳 {beats} 次，最大间隔 {maxGap} ms）");
+                    });
+                });
+
+                if (isInPlace)
+                {
+                    // 原位标注窗口本身就是一层覆盖整块虚拟屏幕的遮罩，且与原生遮罩画面一致。
+                    // 让它真正画出首帧后再销毁原生遮罩，两层无缝交叠，用户全程只看到一层遮罩。
+                    ScheduleHeldOverlayRelease(editor);
+                }
             }
 
             if (Dispatcher.UIThread.CheckAccess())
@@ -769,8 +900,72 @@ public sealed class OcrCoordinator : IOcrCoordinator
         catch (Exception ex)
         {
             _logger?.Error("截图标注流程失败", ex);
+            _selectionService.ReleaseSelectionOverlay();
+            ScreenshotEditorWindow.CancelPrewarm();
             SetState(OcrState.Failed, $"截屏标注错误: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// 等原位标注窗口真正呈现首帧后再释放被保留的原生遮罩。
+    /// 注意不能用「两帧回调」草草了事：遮罩期预热的窗口从一开始就在渲染，交付时只是改了尺寸与透明度，
+    /// 帧回调会在状态真正合成出来之前就连着触发，遮罩提前销毁就露出未遮罩的桌面，随后标注遮罩再出现——
+    /// 用户看到的正是「遮罩闪了两次」。这里连等三帧，多留一帧给新几何完成合成；
+    /// 遮罩本身显示的就是同一张冻结画面，多留一帧不可见，抢跑一帧才可见，所以宁可偏晚。
+    /// 超时只是渲染回调彻底不来时的兜底。
+    /// </summary>
+    private void ScheduleHeldOverlayRelease(TopLevel anchor)
+    {
+        var releaseSw = System.Diagnostics.Stopwatch.StartNew();
+        const int framesToWait = 3;
+
+        void Release(string reason)
+        {
+            try
+            {
+                _selectionService.ReleaseSelectionOverlay();
+                _logger?.Info($"[截图标注] 已释放保留的原生遮罩（{reason}，交付后 {releaseSw.ElapsedMilliseconds} ms）");
+            }
+            catch (Exception ex)
+            {
+                _logger?.Warn($"释放原生遮罩失败: {ex.Message}");
+            }
+        }
+
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.6) };
+        bool released = false;
+        timer.Tick += (_, _) =>
+        {
+            if (released) return;
+            released = true;
+            Release("等帧超时");
+        };
+        timer.Start();
+
+        void WaitForFrame(int remaining)
+        {
+            if (remaining <= 0)
+            {
+                if (released) return;
+                released = true;
+                timer.Stop();
+                Release($"连等 {framesToWait} 帧");
+                return;
+            }
+
+            try
+            {
+                anchor.RequestAnimationFrame(_ => WaitForFrame(remaining - 1));
+            }
+            catch (Exception ex)
+            {
+                if (released) return;
+                released = true;
+                _logger?.Warn($"等待标注窗口首帧失败，改为定时释放遮罩: {ex.Message}");
+            }
+        }
+
+        WaitForFrame(framesToWait);
     }
 
     public async Task StartTranslateSelectionAsync()

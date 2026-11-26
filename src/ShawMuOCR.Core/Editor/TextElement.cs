@@ -14,6 +14,14 @@ public sealed class TextElement : IImageElement
     public bool IsBold { get; set; } = true;
     public float Rotation { get; set; } = 0f;
 
+    /// <summary>
+    /// 按换行拆分文本，并把 \r\n / \r 统一成 \n。
+    /// Windows 下 TextBox 换行插入的是 \r\n，若只按 \n 拆分，行尾会残留 \r，
+    /// Skia 会把它当成字符画成缺字符方框（tofu）。
+    /// </summary>
+    private static string[] SplitLines(string text)
+        => text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+
     public SKRect BoundingBox
     {
         get
@@ -35,7 +43,7 @@ public sealed class TextElement : IImageElement
                 SKFontStyleSlant.Upright) ?? SKTypeface.Default;
             using var font = new SKFont(typeface, FontSize);
 
-            var lines = Text.Split('\n');
+            var lines = SplitLines(Text);
             float maxW = 0f;
             float lineH = FontSize * 1.25f;
 
@@ -49,6 +57,37 @@ public sealed class TextElement : IImageElement
             float totalH = lines.Length * lineH;
             return new SKRect(X - 4f - strokeExtra, Y - 2f - strokeExtra, X + maxW + 8f + strokeExtra, Y + totalH + 4f + strokeExtra);
         }
+    }
+
+    /// <summary>
+    /// 按与 <see cref="Render"/> 完全相同的字体与行高，返回文字块（多行）的宽与总高。
+    /// 用于把整块文字围绕某个锚点居中，保证输入框显示与落定后渲染位置一致。
+    /// </summary>
+    public static (float Width, float Height) MeasureTextBlock(string text, float fontSize, float strokeWidth, bool isBold)
+    {
+        if (string.IsNullOrEmpty(text)) return (0f, 0f);
+
+        var weight = strokeWidth <= 2.5f ? SKFontStyleWeight.Normal :
+                     (strokeWidth <= 5f ? SKFontStyleWeight.SemiBold :
+                     (strokeWidth <= 10f ? SKFontStyleWeight.Bold : SKFontStyleWeight.ExtraBold));
+        if (!isBold) weight = SKFontStyleWeight.Normal;
+
+        using var typeface = SKTypeface.FromFamilyName(
+            "Microsoft YaHei",
+            weight,
+            SKFontStyleWidth.Normal,
+            SKFontStyleSlant.Upright) ?? SKTypeface.Default;
+        using var font = new SKFont(typeface, fontSize);
+
+        var lines = SplitLines(text);
+        float maxW = 0f;
+        foreach (var line in lines)
+        {
+            float w = font.MeasureText(line);
+            if (w > maxW) maxW = w;
+        }
+
+        return (maxW, lines.Length * fontSize * 1.25f);
     }
 
     public void Render(SKCanvas canvas)
@@ -74,7 +113,7 @@ public sealed class TextElement : IImageElement
             SKFontStyleSlant.Upright) ?? SKTypeface.Default;
         using var font = new SKFont(typeface, FontSize);
 
-        var lines = Text.Split('\n');
+        var lines = SplitLines(Text);
         float lineH = FontSize * 1.25f;
         float curY = Y;
 
@@ -123,8 +162,24 @@ public sealed class TextElement : IImageElement
         if (old.Width <= 0.001f || old.Height <= 0.001f) return;
         float scale = Math.Max(newBounds.Width / old.Width, newBounds.Height / old.Height);
         FontSize = Math.Max(5f, FontSize * scale);
-        X = newBounds.Left;
-        Y = newBounds.Top;
+        float strokeExtra = StrokeWidth > 2f ? (StrokeWidth - 2f) * 0.3f : 0f;
+        X = newBounds.Left + 4f + strokeExtra;
+        Y = newBounds.Top + 2f + strokeExtra;
+    }
+
+    public void RestoreState(IImageElement state)
+    {
+        if (state is TextElement t)
+        {
+            X = t.X;
+            Y = t.Y;
+            Text = t.Text;
+            Color = t.Color;
+            FontSize = t.FontSize;
+            StrokeWidth = t.StrokeWidth;
+            IsBold = t.IsBold;
+            Rotation = t.Rotation;
+        }
     }
 
     public IImageElement Clone()

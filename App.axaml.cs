@@ -122,7 +122,8 @@ public partial class App : Application
             _startupService = new WindowsStartupService();
             _clipboardService = WindowsClipboardService.Shared;
             _modelProvider = new OcrModelProvider();
-            _textSorter = new DefaultOcrTextSorter();
+            _textSorter = new DefaultOcrTextSorter(
+                () => OcrTextLayoutModes.Parse(_settingsService.Current.Ocr.TextLayoutMode));
             // AI 额度服务必须全进程只有一个实例：OCR 与翻译共用同一本账，
             // 各自 new 一个的话 QuotaUpdated 事件互不相通，另一个界面的额度条不会刷新。
             var aiQuota = new AiQuotaService(settingsService);
@@ -189,11 +190,11 @@ public partial class App : Application
                 desktop.MainWindow = _mainWindow;
                 _mainWindow.Show();
 
-                // 启动完全呈现后，在后台空闲帧平滑逐步预加载其余页面与编辑器，不阻塞当前界面交互
+                // 启动完全呈现后，在后台空闲帧平滑逐步预加载其余页面，不阻塞当前界面交互
+                // （截图标注窗口的预热不放在这里：隐形窗口也有前台/任务栏实体，只在截屏遮罩期临时预热）
                 Dispatcher.UIThread.Post(() =>
                 {
                     _mainWindow.PreloadRemainingPages();
-                    ScreenshotEditorWindow.Prewarm(_loggerService, "程序启动");
                     PrewarmTextShaping();
                     // 硬件编码器探测会让驱动枚举一次（实测 100–430 ms），必须离开 UI 线程。
                     // 预热后录屏页的选项文案与录制启动的候选过滤都只读缓存。
@@ -206,11 +207,10 @@ public partial class App : Application
                 // 静默启动：启动时不渲染任何页面，以最高速度完成托盘常驻！
                 _loggerService?.Info("已开启静默启动：程序常驻系统托盘，未显示主界面。");
 
-                // 程序启动就绪后，在后台空闲队列中逐步完成页面渲染预热与编辑器预热
+                // 程序启动就绪后，在后台空闲队列中逐步完成页面渲染预热（标注窗口只在遮罩期预热，见 3.11.1）
                 Dispatcher.UIThread.Post(() =>
                 {
                     _mainWindow.PreloadRemainingPages();
-                    ScreenshotEditorWindow.Prewarm(_loggerService, "程序启动");
                     PrewarmTextShaping();
                     // 硬件编码器探测会让驱动枚举一次（实测 100–430 ms），必须离开 UI 线程。
                     // 预热后录屏页的选项文案与录制启动的候选过滤都只读缓存。
@@ -756,6 +756,9 @@ public partial class App : Application
 
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        // 若退出时正好有一次遮罩期预热待命，先把它真关闭，别把隐形窗口留在系统里
+        ScreenshotEditorWindow.CancelPrewarm();
+
         // 录屏收尾必须先于其他服务：停止录制才会回填 moov，退出前保证文件完整可播
         try
         {

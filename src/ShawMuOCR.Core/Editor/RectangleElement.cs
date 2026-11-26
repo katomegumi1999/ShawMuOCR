@@ -82,6 +82,20 @@ public sealed class RectangleElement : IImageElement
         Bottom = newBounds.Bottom;
     }
 
+    public void RestoreState(IImageElement state)
+    {
+        if (state is RectangleElement r)
+        {
+            Left = r.Left;
+            Top = r.Top;
+            Right = r.Right;
+            Bottom = r.Bottom;
+            Color = r.Color;
+            StrokeWidth = r.StrokeWidth;
+            Rotation = r.Rotation;
+        }
+    }
+
     public IImageElement Clone()
     {
         return new RectangleElement

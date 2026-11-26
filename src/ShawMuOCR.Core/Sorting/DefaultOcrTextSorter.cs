@@ -1,113 +1,41 @@
-using System.Text;
 using ShawMuOCR.Core.OCR;
 
 namespace ShawMuOCR.Core.Sorting;
 
+/// <summary>
+/// 文字块排序与格式化的适配层。真正的算法在 <see cref="OcrLayoutParser"/>，
+/// 这里只负责把「当前生效的排版方案」喂进去。
+///
+/// 无参构造保持 <see cref="OcrTextLayoutMode.PreserveLines"/>，原因有二：
+/// 一是改造前行为必须逐字节可复现，老测试与老调用方不需要改；
+/// 二是宿主（App / 批量 / HTTP）需要显式注入设置读取器才会启用智能排版，
+/// 避免某个忘记注入的路径悄悄改变了输出结果。
+/// </summary>
 public sealed class DefaultOcrTextSorter : IOcrTextSorter
 {
+    private readonly Func<OcrTextLayoutMode> _modeProvider;
+
+    public DefaultOcrTextSorter()
+        : this(static () => OcrTextLayoutMode.PreserveLines)
+    {
+    }
+
+    /// <param name="modeProvider">
+    /// 每次格式化时读取一次当前排版方案。用委托而不是缓存枚举值，
+    /// 是为了让设置页改完立刻生效，同时不必让 sorter 依赖设置服务（并发识别时也无需加锁）。
+    /// </param>
+    public DefaultOcrTextSorter(Func<OcrTextLayoutMode> modeProvider)
+    {
+        _modeProvider = modeProvider ?? (static () => OcrTextLayoutMode.PreserveLines);
+    }
+
     public string SortAndFormat(IReadOnlyList<OcrTextBlock> blocks) => SortAndFormat(blocks, false);
 
     public string SortAndFormat(IReadOnlyList<OcrTextBlock> blocks, bool separateColumns)
     {
-        if (blocks == null || blocks.Count == 0)
-        {
-            return string.Empty;
-        }
-
-        if (blocks.Count == 1)
-        {
-            return blocks[0].Text.Trim();
-        }
-
-        // 按 Y 轴中心排序
-        var sorted = blocks
-            .OrderBy(b => b.BoundingBox.Top + b.BoundingBox.Height / 2.0)
-            .ToList();
-
-        // 聚类为多行
-        var lines = new List<List<OcrTextBlock>>();
-        List<OcrTextBlock>? currentLine = null;
-        double currentLineCenterY = 0;
-        double currentLineAvgHeight = 0;
-
-        foreach (var block in sorted)
-        {
-            double centerY = block.BoundingBox.Top + block.BoundingBox.Height / 2.0;
-            double height = Math.Max(block.BoundingBox.Height, 1);
-
-            if (currentLine == null)
-            {
-                currentLine = new List<OcrTextBlock> { block };
-                currentLineCenterY = centerY;
-                currentLineAvgHeight = height;
-                lines.Add(currentLine);
-            }
-            else
-            {
-                // 如果当前块的中心 Y 与该行平均中心 Y 偏差在半个行高以内，则视为同一行
-                double threshold = Math.Max(12.0, Math.Min(height, currentLineAvgHeight) * 0.55);
-                if (Math.Abs(centerY - currentLineCenterY) <= threshold)
-                {
-                    currentLine.Add(block);
-                    // 动态更新行平均中心和平均高度
-                    currentLineCenterY = currentLine.Average(b => b.BoundingBox.Top + b.BoundingBox.Height / 2.0);
-                    currentLineAvgHeight = currentLine.Average(b => b.BoundingBox.Height);
-                }
-                else
-                {
-                    currentLine = new List<OcrTextBlock> { block };
-                    currentLineCenterY = centerY;
-                    currentLineAvgHeight = height;
-                    lines.Add(currentLine);
-                }
-            }
-        }
-
-        // 每行内按 X 坐标从左到右排序
-        var sb = new StringBuilder();
-        for (int i = 0; i < lines.Count; i++)
-        {
-            var lineBlocks = lines[i].OrderBy(b => b.BoundingBox.Left).ToList();
-            var lineSb = new StringBuilder();
-
-            for (int j = 0; j < lineBlocks.Count; j++)
-            {
-                var text = lineBlocks[j].Text.Trim();
-                if (string.IsNullOrEmpty(text))
-                {
-                    continue;
-                }
-
-                if (lineSb.Length > 0)
-                {
-                    if (separateColumns)
-                    {
-                        // 开启按检测框分列：同一行内不同的文字框以制表符 '\t' 分隔，写入 Excel 时自动拆入相邻单元格（A1, B1, C1...）
-                        lineSb.Append('\t');
-                    }
-                    else
-                    {
-                        // 如果两端都是中日韩字符，不加空格；若是西文字符，则增加空格分隔
-                        if (!(OcrCjkTextHelper.IsCjk(lineSb[^1]) && OcrCjkTextHelper.IsCjk(text[0])))
-                        {
-                            lineSb.Append(' ');
-                        }
-                    }
-                }
-
-                lineSb.Append(text);
-            }
-
-            if (lineSb.Length > 0)
-            {
-                if (sb.Length > 0)
-                {
-                    sb.AppendLine();
-                }
-                sb.Append(lineSb);
-            }
-        }
-
-        return sb.ToString();
+        // separateColumns 是表格分列（TSV）路径：必须一个视觉行一行，
+        // 段落合并会打乱列对齐，所以这里强制逐行，忽略用户选的排版方案。
+        var mode = separateColumns ? OcrTextLayoutMode.PreserveLines : _modeProvider();
+        return OcrLayoutParser.Format(blocks, mode, separateColumns);
     }
 }

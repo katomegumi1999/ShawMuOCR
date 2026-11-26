@@ -46,6 +46,8 @@
                      MinHeight="26"
                      ZIndex="999"
                      FontFamily="Microsoft YaHei, Segoe UI, sans-serif"
+                     TextAlignment="Center"
+                     VerticalContentAlignment="Center"
                      InputMethod.IsInputMethodEnabled="True" />
         </Canvas>
     </Panel>

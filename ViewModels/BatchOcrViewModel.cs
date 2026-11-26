@@ -12,6 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 using ShawMuOCR.Core.Batch;
 using ShawMuOCR.Core.Logging;
 using ShawMuOCR.Core.OCR;
+using ShawMuOCR.Core.Scheduling;
 using ShawMuOCR.Core.Settings;
 using ShawMuOCR.Services.Batch;
 
@@ -71,7 +72,7 @@ public partial class BatchOcrViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConcurrencyLabel))]
     [NotifyPropertyChangedFor(nameof(ConcurrencyValueText))]
-    private int _maxCores = Math.Max(1, Environment.ProcessorCount / 2);
+    private int _maxCores = CpuSchedulingHelper.DefaultConcurrency;
 
     [ObservableProperty]
     private bool _isConcurrencyWarningOpen;
@@ -101,7 +102,7 @@ public partial class BatchOcrViewModel : ViewModelBase
     private string _schedulerTitle = "⚡ CPU 调度与性能控制";
 
     [ObservableProperty]
-    private string _schedulerSummaryText = $"本机共 {Environment.ProcessorCount} 逻辑核 (默认 {Math.Max(1, Environment.ProcessorCount / 2)} 核 / 上限 {Environment.ProcessorCount} 核)";
+    private string _schedulerSummaryText = CpuSchedulingHelper.GetSchedulerSummaryText();
 
     [ObservableProperty]
     private string _deviceBadgeText = "⚡ CPU 调度";
@@ -134,7 +135,7 @@ public partial class BatchOcrViewModel : ViewModelBase
         _ => ImageRotationMode.Auto
     };
 
-    public int MaxProcessorCount => IsGpuAccelerated ? 8 : Math.Max(1, Environment.ProcessorCount);
+    public int MaxProcessorCount => IsGpuAccelerated ? 8 : CpuSchedulingHelper.SystemCoreCount;
 
     partial void OnExportTxtChanged(bool value) => SaveSettings();
     partial void OnExportXlsxChanged(bool value) => SaveSettings();
@@ -350,7 +351,7 @@ public partial class BatchOcrViewModel : ViewModelBase
         }
         else
         {
-            MaxCores = Math.Clamp(s.BatchMaxCores, 1, Environment.ProcessorCount);
+            MaxCores = CpuSchedulingHelper.ClampCores(s.BatchMaxCores);
             _concurrencyWarningConfirmed = false;
         }
         CpuLimitPercent = Math.Clamp(s.BatchCpuLimitPercent, 10, 100);
@@ -410,7 +411,7 @@ public partial class BatchOcrViewModel : ViewModelBase
         {
             DeviceBadgeText = "⚡ CPU 多核调度 (AVX2)";
             SchedulerTitle = "⚡ CPU 调度与性能控制";
-            SchedulerSummaryText = $"本机共 {Environment.ProcessorCount} 逻辑核 (默认 {Math.Max(1, Environment.ProcessorCount / 2)} 核 / 上限 {Environment.ProcessorCount} 核)";
+            SchedulerSummaryText = CpuSchedulingHelper.GetSchedulerSummaryText();
             if (!IsProcessing && CpuUsageText == "GPU: 就绪")
             {
                 CpuUsageText = "CPU: 0%";
@@ -427,7 +428,7 @@ public partial class BatchOcrViewModel : ViewModelBase
             }
             else
             {
-                MaxCores = Math.Clamp(s.BatchMaxCores, 1, Environment.ProcessorCount);
+                MaxCores = CpuSchedulingHelper.ClampCores(s.BatchMaxCores);
                 _concurrencyWarningConfirmed = false;
             }
             _isAdjustingCoresInternally = false;

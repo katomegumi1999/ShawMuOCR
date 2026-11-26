@@ -7,6 +7,7 @@ using ShawMuOCR.Core.Hotkey;
 using ShawMuOCR.Core.Logging;
 using ShawMuOCR.Core.OCR;
 using ShawMuOCR.Core.Settings;
+using ShawMuOCR.Core.Sorting;
 using ShawMuOCR.Core.TextClean;
 using ShawMuOCR.Core.Translation;
 using ShawMuOCR.OCR;
@@ -275,6 +276,43 @@ public partial class SettingsViewModel : ViewModelBase
     private bool _startWithWindows;
 
     [ObservableProperty]
+    private bool _centerScreenshotAnnotationWindow;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStandaloneAnnotationMode))]
+    [NotifyPropertyChangedFor(nameof(IsFullscreenInPlaceAnnotationMode))]
+    private int _screenshotAnnotationMode;
+
+    public bool IsStandaloneAnnotationMode
+    {
+        get => ScreenshotAnnotationMode == 0;
+        set { if (value) ScreenshotAnnotationMode = 0; }
+    }
+
+    public bool IsFullscreenInPlaceAnnotationMode
+    {
+        get => ScreenshotAnnotationMode == 1;
+        set { if (value) ScreenshotAnnotationMode = 1; }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsToolbarThemeLight))]
+    [NotifyPropertyChangedFor(nameof(IsToolbarThemeDark))]
+    private int _annotationToolbarTheme;
+
+    public bool IsToolbarThemeLight
+    {
+        get => AnnotationToolbarTheme == 1;
+        set { if (value) AnnotationToolbarTheme = 1; }
+    }
+
+    public bool IsToolbarThemeDark
+    {
+        get => AnnotationToolbarTheme == 0;
+        set { if (value) AnnotationToolbarTheme = 0; }
+    }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectedEmbeddedModel))]
     private string _selectedModel = "PP-OCRv6_small";
 
@@ -530,6 +568,35 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private bool _enableAngleDetection = true;
 
+    /// <summary>
+    /// 当前生效的排版解析方案（稳定键名）。保存时写入 <c>Ocr.TextLayoutMode</c>。
+    /// </summary>
+    [ObservableProperty]
+    private string _textLayoutMode = OcrTextLayoutModes.DefaultKey;
+
+    /// <summary>
+    /// 下拉框选中项。它和 <see cref="TextLayoutMode"/> 是一体两面：
+    /// 界面改这个，字符串随之更新；外部配置变更时先写字符串再同步这个。
+    /// </summary>
+    [ObservableProperty]
+    private OcrTextLayoutOption? _selectedTextLayoutOption;
+
+    partial void OnSelectedTextLayoutOptionChanged(OcrTextLayoutOption? value)
+    {
+        OnPropertyChanged(nameof(SelectedTextLayoutModeDescription));
+
+        // 只在真正变化时回写，避免 Load / Reload 里同步选中项时反而覆盖刚读出来的配置
+        if (value is not null && !string.Equals(TextLayoutMode, value.Key, StringComparison.Ordinal))
+        {
+            TextLayoutMode = value.Key;
+        }
+    }
+
+    /// <summary>下拉项说明，随选择实时更新，避免用户不知道几个模式差在哪。</summary>
+    public string SelectedTextLayoutModeDescription =>
+        SelectedTextLayoutOption?.Description
+        ?? OcrTextLayoutModes.GetDescription(OcrTextLayoutMode.SmartParagraph);
+
     [ObservableProperty]
     private int _maxSideLen;
 
@@ -669,6 +736,17 @@ public partial class SettingsViewModel : ViewModelBase
         "外部 Web API 接口 (HTTP)"
     };
     public ObservableCollection<int> AvailableMaxSideLens { get; } = new();
+
+    /// <summary>
+    /// 排版解析方案下拉项。顺序即展示顺序：智能分段排第一，因为它是绝大多数截图场景的最优解。
+    /// </summary>
+    public ObservableCollection<OcrTextLayoutOption> AvailableTextLayoutModes { get; } = new()
+    {
+        new OcrTextLayoutOption(OcrTextLayoutMode.SmartParagraph),
+        new OcrTextLayoutOption(OcrTextLayoutMode.PreserveLines),
+        new OcrTextLayoutOption(OcrTextLayoutMode.SingleLine),
+        new OcrTextLayoutOption(OcrTextLayoutMode.CodeBlock)
+    };
     public ObservableCollection<int> AvailableLongScreenshotHeights { get; } = new();
     public ObservableCollection<int> AvailableIdleSleepMinutes { get; } = new();
     public ObservableCollection<int> AvailableLogRetentionDays { get; } = new();
@@ -714,6 +792,9 @@ public partial class SettingsViewModel : ViewModelBase
         _showCaptureImageNotification = current.ShowCaptureImageNotification;
         _showWindowAfterOcr = current.ShowWindowAfterOcr;
         _startWithWindows = _startupService.IsEnabled();
+        _centerScreenshotAnnotationWindow = current.CenterScreenshotAnnotationWindow;
+        _screenshotAnnotationMode = current.ScreenshotAnnotationMode;
+        _annotationToolbarTheme = current.AnnotationToolbarTheme;
         // AI / WebApi 模式下 Model 是带前缀的伪标识（External:AiApi (...)），
         // 不能直接塞进本地模型下拉框，否则会把用户选择的本地模型覆盖成 null
         bool isRemoteEngine = string.Equals(current.ExternalModelType, "AiApi", StringComparison.OrdinalIgnoreCase)
@@ -740,6 +821,12 @@ public partial class SettingsViewModel : ViewModelBase
         _selectedGpuIndex = current.SelectedGpuIndex;
         InitializeGpuDevices();
         _enableAngleDetection = current.EnableAngleDetection;
+        _textLayoutMode = string.IsNullOrWhiteSpace(current.Ocr.TextLayoutMode)
+            ? OcrTextLayoutModes.DefaultKey
+            : current.Ocr.TextLayoutMode;
+        _selectedTextLayoutOption = AvailableTextLayoutModes.FirstOrDefault(o =>
+                                        string.Equals(o.Key, _textLayoutMode, StringComparison.Ordinal))
+                                    ?? AvailableTextLayoutModes[0];
         _maxSideLen = current.MaxSideLen;
         _longScreenshotMaxHeight = current.LongScreenshotMaxHeight > 0
             ? current.LongScreenshotMaxHeight
@@ -1761,10 +1848,14 @@ public partial class SettingsViewModel : ViewModelBase
             case nameof(ShowCaptureImageNotification):
             case nameof(ShowWindowAfterOcr):
             case nameof(StartWithWindows):
+            case nameof(CenterScreenshotAnnotationWindow):
+            case nameof(ScreenshotAnnotationMode):
+            case nameof(AnnotationToolbarTheme):
             case nameof(ScanExternalModels):
             case nameof(OcrBackend):
             case nameof(SelectedGpuIndex):
             case nameof(EnableAngleDetection):
+            case nameof(TextLayoutMode):
             case nameof(MaxSideLen):
             case nameof(LongScreenshotMaxHeight):
             case nameof(EnableIdleSleep):
@@ -2016,6 +2107,9 @@ public partial class SettingsViewModel : ViewModelBase
         newSettings.ShowCaptureImageNotification = ShowCaptureImageNotification;
         newSettings.ShowWindowAfterOcr = ShowWindowAfterOcr;
         newSettings.StartWithWindows = StartWithWindows;
+        newSettings.CenterScreenshotAnnotationWindow = CenterScreenshotAnnotationWindow;
+        newSettings.ScreenshotAnnotationMode = ScreenshotAnnotationMode;
+        newSettings.AnnotationToolbarTheme = AnnotationToolbarTheme;
         if (!string.IsNullOrWhiteSpace(SelectedModel))
         {
             newSettings.Model = SelectedModel;
@@ -2046,6 +2140,9 @@ public partial class SettingsViewModel : ViewModelBase
         newSettings.OcrBackend = NormalizeBackendValue(OcrBackend);
         newSettings.SelectedGpuIndex = SelectedGpuIndex;
         newSettings.EnableAngleDetection = EnableAngleDetection;
+        newSettings.Ocr.TextLayoutMode = string.IsNullOrWhiteSpace(TextLayoutMode)
+            ? OcrTextLayoutModes.DefaultKey
+            : TextLayoutMode;
         newSettings.MaxSideLen = MaxSideLen;
         newSettings.LongScreenshotMaxHeight = LongScreenshotMaxHeight;
         newSettings.EnableIdleSleep = EnableIdleSleep;
@@ -2202,6 +2299,9 @@ public partial class SettingsViewModel : ViewModelBase
             ShowCaptureImageNotification = current.ShowCaptureImageNotification;
             ShowWindowAfterOcr = current.ShowWindowAfterOcr;
             StartWithWindows = _startupService.IsEnabled();
+            CenterScreenshotAnnotationWindow = current.CenterScreenshotAnnotationWindow;
+            ScreenshotAnnotationMode = current.ScreenshotAnnotationMode;
+            AnnotationToolbarTheme = current.AnnotationToolbarTheme;
             SelectedModel = current.Model;
             ScanExternalModels = current.ScanExternalModels;
             LoadModels();
@@ -2221,6 +2321,12 @@ public partial class SettingsViewModel : ViewModelBase
             OcrBackend = NormalizeBackendValue(current.OcrBackend);
             SelectedGpuIndex = current.SelectedGpuIndex;
             EnableAngleDetection = current.EnableAngleDetection;
+            TextLayoutMode = string.IsNullOrWhiteSpace(current.Ocr.TextLayoutMode)
+                ? OcrTextLayoutModes.DefaultKey
+                : current.Ocr.TextLayoutMode;
+            SelectedTextLayoutOption = AvailableTextLayoutModes.FirstOrDefault(o =>
+                                           string.Equals(o.Key, TextLayoutMode, StringComparison.Ordinal))
+                                       ?? AvailableTextLayoutModes[0];
             MaxSideLen = current.MaxSideLen;
             LongScreenshotMaxHeight = current.LongScreenshotMaxHeight > 0
                 ? current.LongScreenshotMaxHeight

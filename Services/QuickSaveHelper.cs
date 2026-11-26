@@ -219,7 +219,8 @@ public static class QuickSaveHelper
     {
         if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
         {
-            return desktop.Windows.FirstOrDefault(w => w.IsVisible && w is not ToastNotificationWindow) 
+            // 遮罩期预热的截图标注实例虽然 IsVisible=true，却是 Opacity=0 的隐形窗口，不能当对话框宿主
+            return desktop.Windows.FirstOrDefault(w => w.IsVisible && w.Opacity > 0.01 && w is not ToastNotificationWindow) 
                    ?? desktop.MainWindow;
         }
         return null;

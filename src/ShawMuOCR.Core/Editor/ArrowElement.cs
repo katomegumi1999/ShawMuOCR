@@ -137,6 +137,20 @@ public sealed class ArrowElement : IImageElement
         EndY = newBounds.Top + (EndY - old.Top) * scaleY;
     }
 
+    public void RestoreState(IImageElement state)
+    {
+        if (state is ArrowElement a)
+        {
+            StartX = a.StartX;
+            StartY = a.StartY;
+            EndX = a.EndX;
+            EndY = a.EndY;
+            Color = a.Color;
+            StrokeWidth = a.StrokeWidth;
+            Rotation = a.Rotation;
+        }
+    }
+
     public IImageElement Clone()
     {
         return new ArrowElement

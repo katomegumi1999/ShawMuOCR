@@ -75,6 +75,8 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
     private readonly ISettingsService? _settingsService;
     private string _lastSavedFile = string.Empty;
     private DateTime _recordingStartTime;
+    /// <summary>最近一次原生统计的活跃时长（暂停已剔除）；停止时据此生成事件时长。</summary>
+    private long _lastElapsedMs;
     private bool _disposed;
 
     /// <summary>recorder_core.dll 是否可用（缺失时录屏入口整体禁用，UI 显示降级提示）。</summary>
@@ -195,6 +197,21 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanConfigure))]
     private bool _isRecording;
+
+    /// <summary>
+    /// 是否处于暂停。暂停期间 Rust 侧时间轴冻结、不产帧也不计音频；
+    /// 恢复后仍是同一个文件，暂停时长不会出现在最终视频里。
+    /// </summary>
+    [ObservableProperty]
+    private bool _isPaused;
+
+    /// <summary>暂停按钮文案随状态切换（页面与悬浮条共用同一个切换命令）。</summary>
+    public string PauseResumeText => IsPaused ? "▶  继续录制" : "⏸  暂停录制";
+
+    partial void OnIsPausedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PauseResumeText));
+    }
 
     [ObservableProperty]
     private RecordingSource _source = RecordingSource.Screen;
@@ -1535,6 +1552,8 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
             await _service.StartAsync(options);
             _lastSavedFile = output;
             _recordingStartTime = DateTime.UtcNow;
+            _lastElapsedMs = 0;
+            IsPaused = false;
             _poller.Start();
             IsRecording = true;
             StatusMessage = "● 录制中…";
@@ -1617,7 +1636,77 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
         micGainPercent = (uint)Math.Clamp(Math.Round(MicGainPercent), 10d, 300d);
     }
 
-    /// <summary>停止录制（阻塞到文件落定，自动写入 moov）。</summary>
+    /// <summary>
+/// 暂停录制。原生侧冻结时间轴并停止产帧/采音，编码器与文件保持打开；
+/// 恢复后自动从冻结点续上，最终文件仍是连续的（暂停段不存在于视频里）。
+/// </summary>
+    [RelayCommand]
+    private async Task PauseRecordingAsync()
+    {
+        if (!IsRecording || IsPaused)
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.PauseAsync();
+            IsPaused = true;
+            StatusMessage = "⏸ 已暂停（暂停期间不会录入画面与声音）";
+            _logger?.Info("录屏已暂停");
+        }
+        catch (RecordingException ex)
+        {
+            _logger?.Warn($"录屏暂停失败: {ex.Message}");
+            ErrorMessage = ex.Message;
+            StatusMessage = "暂停失败";
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error("录屏暂停异常", ex);
+            ErrorMessage = $"暂停失败：{ex.Message}";
+            StatusMessage = "暂停失败";
+        }
+    }
+
+    /// <summary>继续录制（从冻结时间点无缝续上）。</summary>
+    [RelayCommand]
+    private async Task ResumeRecordingAsync()
+    {
+        if (!IsRecording || !IsPaused)
+        {
+            return;
+        }
+
+        try
+        {
+            await _service.ResumeAsync();
+            IsPaused = false;
+            StatusMessage = "● 录制中…";
+            _logger?.Info("录屏已继续");
+        }
+        catch (RecordingException ex)
+        {
+            _logger?.Warn($"录屏继续失败: {ex.Message}");
+            ErrorMessage = ex.Message;
+            StatusMessage = "继续失败";
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error("录屏继续异常", ex);
+            ErrorMessage = $"继续失败：{ex.Message}";
+            StatusMessage = "继续失败";
+        }
+    }
+
+    /// <summary>暂停/继续切换（页面与桌面悬浮条共用）。</summary>
+    [RelayCommand]
+    private Task TogglePauseRecordingAsync()
+    {
+        return IsPaused ? ResumeRecordingAsync() : PauseRecordingAsync();
+    }
+
+    /// <summary>停止录制（阻塞到文件落定，自动写入 moov）。暂停中可直接停止。</summary>
     [RelayCommand]
     private async Task StopRecordingAsync()
     {
@@ -1626,7 +1715,11 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
-        var duration = DateTime.UtcNow - _recordingStartTime;
+        // 时长以原生侧的暂停感知时间轴为准；统计最多滞后 200ms，但绝不会把
+        // 暂停时长算进去。首 200ms 内停止时回退到墙钟（此时也来不及暂停）。
+        var duration = _lastElapsedMs > 0
+            ? TimeSpan.FromMilliseconds(_lastElapsedMs)
+            : DateTime.UtcNow - _recordingStartTime;
 
         try
         {
@@ -1662,6 +1755,8 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
         }
         finally
         {
+            IsPaused = false;
+            _lastElapsedMs = 0;
             ResetStats();
             if (IsAnnotationActive)
             {
@@ -1863,7 +1958,9 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
 
     private void OnStats(RecorderStats s)
     {
-        StatFps = $"{s.CurrentFps} fps";
+        _lastElapsedMs = (long)s.ElapsedMs;
+        // 暂停时别显示「0 fps / 0 Mbps」误导成卡死；时长本身由 Rust 冻结。
+        StatFps = IsPaused ? "暂停" : $"{s.CurrentFps} fps";
         StatBitrate = $"{s.BitrateKbps / 1000.0:F1} Mbps";
         StatFrames = s.FramesEncoded.ToString();
         StatDropped = s.FramesDropped.ToString();
@@ -1893,6 +1990,11 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
         {
             _poller.Stop();
             IsRecording = false;
+            IsPaused = false;
+            var duration = _lastElapsedMs > 0
+                ? TimeSpan.FromMilliseconds(_lastElapsedMs)
+                : DateTime.UtcNow - _recordingStartTime;
+            _lastElapsedMs = 0;
             ResetStats();
             LiveCursorEffectHideRequested?.Invoke(this, EventArgs.Empty);
             if (Source == RecordingSource.Region)
@@ -1907,7 +2009,6 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
                 : "⚠ 录制意外中断";
             if (File.Exists(_lastSavedFile))
             {
-                var duration = DateTime.UtcNow - _recordingStartTime;
                 RecordingCompleted?.Invoke(this, new RecordingSavedEventArgs(_lastSavedFile, duration));
             }
             _logger?.Warn($"录屏异常停止: {e.Result} {e.Message}");

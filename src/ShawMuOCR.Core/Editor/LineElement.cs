@@ -88,6 +88,20 @@ public sealed class LineElement : IImageElement
         EndY = newBounds.Top + (EndY - old.Top) * scaleY;
     }
 
+    public void RestoreState(IImageElement state)
+    {
+        if (state is LineElement l)
+        {
+            StartX = l.StartX;
+            StartY = l.StartY;
+            EndX = l.EndX;
+            EndY = l.EndY;
+            Color = l.Color;
+            StrokeWidth = l.StrokeWidth;
+            Rotation = l.Rotation;
+        }
+    }
+
     public IImageElement Clone()
     {
         return new LineElement

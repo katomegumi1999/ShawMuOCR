@@ -8,8 +8,14 @@ namespace ShawMuOCR.Windows.ScreenCapture;
 
 public sealed class WindowsNativeScreenSelectionService : IScreenSelectionService
 {
+    /// <summary>通知遮罩线程：下一层界面已经呈现，可以销毁遮罩窗口了。</summary>
+    private const uint WM_APP_RELEASE_OVERLAY = 0x8000 + 0x0101;
+
     private static readonly object _threadLock = new();
     private static Thread? _currentSelectionThread;
+
+    private readonly object _heldOverlayLock = new();
+    private IntPtr _heldOverlayHwnd;
 
     public Task<OcrImage?> SelectRegionAsync(OcrImage fullScreenshot, ScreenRect virtualBounds)
     {
@@ -17,6 +23,30 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
     }
 
     public Task<ScreenSelectionResult?> SelectRegionExAsync(OcrImage fullScreenshot, ScreenRect virtualBounds)
+    {
+        return SelectRegionExAsync(fullScreenshot, virtualBounds, holdOverlayUntilReleased: false);
+    }
+
+    /// <summary>
+    /// 释放框选完成后被保留的遮罩窗口。可在任意线程调用，内部只会向遮罩线程投递销毁消息，
+    /// 真正的 DestroyWindow 仍发生在遮罩窗口自己的 STA 线程上。
+    /// </summary>
+    public void ReleaseSelectionOverlay()
+    {
+        IntPtr hwnd;
+        lock (_heldOverlayLock)
+        {
+            hwnd = _heldOverlayHwnd;
+            _heldOverlayHwnd = IntPtr.Zero;
+        }
+
+        if (hwnd != IntPtr.Zero && User32.IsWindow(hwnd))
+        {
+            User32.PostMessage(hwnd, WM_APP_RELEASE_OVERLAY, IntPtr.Zero, IntPtr.Zero);
+        }
+    }
+
+    public Task<ScreenSelectionResult?> SelectRegionExAsync(OcrImage fullScreenshot, ScreenRect virtualBounds, bool holdOverlayUntilReleased)
     {
         IntPtr previousForeground = User32.GetForegroundWindow();
 
@@ -27,13 +57,15 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
                 _currentSelectionThread.Join(500);
             }
 
-            var tcs = new TaskCompletionSource<ScreenSelectionResult?>();
+            // 异步完成：绝不让「创建标注窗口」这类重活跑在遮罩的 STA 消息循环线程上，
+            // 否则冻结帧无法继续绘制/响应，交接过程反而会卡顿。
+            var tcs = new TaskCompletionSource<ScreenSelectionResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
             _currentSelectionThread = new Thread(() =>
             {
                 try
                 {
-                    RunSelectionLoop(fullScreenshot, virtualBounds, tcs, previousForeground);
+                    RunSelectionLoop(fullScreenshot, virtualBounds, tcs, previousForeground, holdOverlayUntilReleased);
                 }
                 catch (Exception ex)
                 {
@@ -59,11 +91,12 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
 
     private const int ESC_HOTKEY_ID = 9002;
 
-    private static void RunSelectionLoop(
+    private void RunSelectionLoop(
         OcrImage fullScreenshot,
         ScreenRect virtualBounds,
         TaskCompletionSource<ScreenSelectionResult?> tcs,
-        IntPtr previousForeground)
+        IntPtr previousForeground,
+        bool holdOverlayUntilReleased)
     {
         try
         {
@@ -78,7 +111,18 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
         }
 
         string className = "ShawMuOCR_NativeOverlay_" + Guid.NewGuid().ToString("N");
-        var state = new OverlayWindowState(fullScreenshot, virtualBounds, previousForeground);
+        var state = new OverlayWindowState(fullScreenshot, virtualBounds, previousForeground, holdOverlayUntilReleased);
+
+        // 框选完成的瞬间就唤醒上层去创建原位标注窗口，但遮罩继续停在最终画面上不销毁
+        state.OnResultReady = () => tcs.TrySetResult(state.ResultEx);
+        // 记录保留中的窗口句柄，供 ReleaseSelectionOverlay 投递销毁消息
+        state.OnOverlayHeld = hwnd =>
+        {
+            lock (_heldOverlayLock)
+            {
+                _heldOverlayHwnd = hwnd;
+            }
+        };
         User32.WndProc wndProc = state.WndProcHandler;
 
         IntPtr hbrDefault = Gdi32.CreateSolidBrush(Gdi32.RGB(30, 30, 30));
@@ -189,8 +233,15 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
             }
             GC.KeepAlive(hookProc);
 
+            // 若遮罩已把画面交接给原位标注窗口，前台焦点应留在标注窗口上。
+            // 此时再把前台抢回原窗口，会把刚激活的标注窗口踢到后台（Esc/键盘立即失效）。
+            bool handedOff = state.HandedOffToEditor;
+
             // 关键时机：在注销窗口前，先将前台接力棒交还给原目标窗口
-            SafeRestoreForegroundWindow(previousForeground);
+            if (!handedOff)
+            {
+                SafeRestoreForegroundWindow(previousForeground);
+            }
 
             if (hwnd != IntPtr.Zero && User32.IsWindow(hwnd))
             {
@@ -203,7 +254,16 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
             }
 
             // 再次确保恢复，防止底层旧窗口意外冒出
-            SafeRestoreForegroundWindow(previousForeground);
+            if (!handedOff)
+            {
+                SafeRestoreForegroundWindow(previousForeground);
+            }
+
+            lock (_heldOverlayLock)
+            {
+                if (_heldOverlayHwnd == hwnd) _heldOverlayHwnd = IntPtr.Zero;
+            }
+
 
             GC.KeepAlive(wndProc);
             tcs.TrySetResult(state.ResultEx);
@@ -285,7 +345,10 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
         private IntPtr _hOldBmpBack;
 
         private readonly IntPtr _previousForeground;
+        private readonly bool _holdOverlayUntilReleased;
         private bool _isDragging;
+        private bool _isFrozen;
+        private bool _handedOffToEditor;
         private int _paintCount;
         private int _startX;
         private int _startY;
@@ -303,14 +366,25 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
             StartPoint = _resultStartPoint
         } : null;
 
+        /// <summary>框选完成、结果已交给上层，但遮罩仍停留在最终画面等待释放。</summary>
+        public bool HandedOffToEditor => _handedOffToEditor;
+
+        /// <summary>框选完成时回调，用于立刻唤醒上层创建原位标注窗口。</summary>
+        public Action? OnResultReady { get; set; }
+
+        /// <summary>遮罩进入保留状态时回调，把窗口句柄交给服务层以便后续投递销毁消息。</summary>
+        public Action<IntPtr>? OnOverlayHeld { get; set; }
+
         public OverlayWindowState(
             OcrImage fullScreenshot,
             ScreenRect virtualBounds,
-            IntPtr previousForeground)
+            IntPtr previousForeground,
+            bool holdOverlayUntilReleased)
         {
             _fullScreenshot = fullScreenshot;
             _virtualBounds = virtualBounds;
             _previousForeground = previousForeground;
+            _holdOverlayUntilReleased = holdOverlayUntilReleased;
 
             _hCursor = User32.LoadCursor(IntPtr.Zero, (IntPtr)User32.IDC_CROSS);
             _hBrushBadge = Gdi32.CreateSolidBrush(Gdi32.RGB(35, 35, 35));
@@ -358,11 +432,17 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
         {
             switch (msg)
             {
+                case WM_APP_RELEASE_OVERLAY:
+                    // 下一层（原位标注窗口）已经呈现，现在销毁遮罩不会留下任何空档
+                    User32.DestroyWindow(hWnd);
+                    return IntPtr.Zero;
+
                 case User32.WM_MOUSEACTIVATE:
                     // 核心关键：禁止激活遮罩窗口，保持底层原始窗口的焦点与前台状态不变，同时不丢弃鼠标消息
                     return (IntPtr)User32.MA_NOACTIVATE;
 
                 case User32.WM_HOTKEY:
+                    if (_isFrozen) return IntPtr.Zero; // 已交接给标注窗口，勿再关遮罩
                     if ((int)wParam.ToInt64() == ESC_HOTKEY_ID)
                     {
                         CloseOverlay(hWnd, null);
@@ -407,6 +487,8 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
                     return IntPtr.Zero;
 
                 case User32.WM_LBUTTONDOWN:
+                    // 已冻结在最终选区画面（等待原位窗口接管的极短窗口期），忽略任何新拖拽
+                    if (_isFrozen) return IntPtr.Zero;
                     User32.SetCapture(hWnd);
                     _isDragging = true;
                     _startX = ClampX((short)(lParam.ToInt64() & 0xFFFF));
@@ -418,6 +500,8 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
                     return IntPtr.Zero;
 
                 case User32.WM_MOUSEMOVE:
+                    // 冻结后不再更新选区端点，否则会改掉正在交接的那一帧画面
+                    if (_isFrozen) return IntPtr.Zero;
                     // 悬停阶段若首帧未被 DWM 完整捕获，立即强制补绘一次
                     if (_paintCount < 2)
                     {
@@ -434,6 +518,7 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
                     return IntPtr.Zero;
 
                 case User32.WM_LBUTTONUP:
+                    if (_isFrozen) return IntPtr.Zero;
                     if (_isDragging)
                     {
                         int selX = Math.Min(_startX, _curX);
@@ -444,11 +529,19 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
                         if (selW >= 5 && selH >= 5)
                         {
                             var cropped = _fullScreenshot.Crop(selX, selY, selW, selH);
-                            CloseOverlay(
-                                hWnd,
-                                cropped,
-                                new ScreenRect(selX + _virtualBounds.X, selY + _virtualBounds.Y, selW, selH),
-                                new ScreenPoint(_startX + _virtualBounds.X, _startY + _virtualBounds.Y));
+                            var bounds = new ScreenRect(selX + _virtualBounds.X, selY + _virtualBounds.Y, selW, selH);
+                            var startPoint = new ScreenPoint(_startX + _virtualBounds.X, _startY + _virtualBounds.Y);
+
+                            if (_holdOverlayUntilReleased)
+                            {
+                                // 原位标注模式：先把结果交给上层建窗口，遮罩继续显示最终画面，
+                                // 等上层确认新窗口已呈现后再由 ReleaseSelectionOverlay 销毁，避免遮罩空档。
+                                FreezeAndHandOff(hWnd, cropped, bounds, startPoint);
+                            }
+                            else
+                            {
+                                CloseOverlay(hWnd, cropped, bounds, startPoint);
+                            }
                         }
                         else
                         {
@@ -465,6 +558,7 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
                     return IntPtr.Zero;
 
                 case User32.WM_RBUTTONUP:
+                    if (_isFrozen) return IntPtr.Zero;
                     // 用户在遮罩上松开右键时才取消退出，完整吞噬一套右键流程
                     CloseOverlay(hWnd, null);
                     return IntPtr.Zero;
@@ -474,6 +568,7 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
                     return IntPtr.Zero;
 
                 case User32.WM_KEYDOWN:
+                    if (_isFrozen) return IntPtr.Zero;
                     if ((int)wParam.ToInt64() == User32.VK_ESCAPE)
                     {
                         CloseOverlay(hWnd, null);
@@ -488,6 +583,30 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
             }
 
             return User32.DefWindowProc(hWnd, msg, wParam, lParam);
+        }
+
+        /// <summary>
+        /// 选区完成时的原位交接：冻结当前最终画面（不销毁窗口），先把结果交给上层去创建标注窗口。
+        /// 上层显示新窗口后会调用 <see cref="ReleaseSelectionOverlay"/> 投递 WM_APP_RELEASE_OVERLAY，
+        /// 届时才真正销毁遮罩，两层界面在同一次刷新内完成交接，不会露出未遮罩的桌面。
+        /// </summary>
+        private void FreezeAndHandOff(IntPtr hWnd, OcrImage result, ScreenRect bounds, ScreenPoint startPoint)
+        {
+            if (_isDragging)
+            {
+                User32.ReleaseCapture();
+                _isDragging = false;
+            }
+
+            _result = result;
+            _resultBounds = bounds;
+            _resultStartPoint = startPoint;
+            _isFrozen = true;
+            _handedOffToEditor = true;
+
+            // 先登记句柄再唤醒上层，确保上层立刻调用 ReleaseSelectionOverlay 也不会落空
+            OnOverlayHeld?.Invoke(hWnd);
+            OnResultReady?.Invoke();
         }
 
         private void CloseOverlay(IntPtr hWnd, OcrImage? result, ScreenRect bounds = default, ScreenPoint? startPoint = default)
@@ -514,7 +633,8 @@ public sealed class WindowsNativeScreenSelectionService : IScreenSelectionServic
             // 1. 将预先暗化的底图全部拷贝到后台缓冲
             Gdi32.BitBlt(_hdcBack, 0, 0, w, h, _hdcDark, 0, 0, Gdi32.SRCCOPY);
 
-            if (_isDragging)
+            // 冻结态沿用最后一次拖拽的端点重绘同一帧，保证等待交接期间画面完全不跳变
+            if (_isDragging || _isFrozen)
             {
                 int selX = Math.Min(_startX, _curX);
                 int selY = Math.Min(_startY, _curY);

@@ -79,6 +79,17 @@ public sealed class EraserElement : IImageElement
 
     public void Resize(SKRect newBounds) { }
 
+    public void RestoreState(IImageElement state)
+    {
+        if (state is EraserElement e)
+        {
+            Points.Clear();
+            Points.AddRange(e.Points);
+            StrokeWidth = e.StrokeWidth;
+            Rotation = e.Rotation;
+        }
+    }
+
     public IImageElement Clone()
     {
         var clone = new EraserElement

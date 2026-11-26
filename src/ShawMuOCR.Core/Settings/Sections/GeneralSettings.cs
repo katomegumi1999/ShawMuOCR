@@ -100,6 +100,25 @@ public sealed class GeneralSettings
     public float AnnotationFontSize { get; set; } = 40f;
 
     /// <summary>
+    /// 截图标注窗口是否在屏幕居中显示（为 false 时跟随截图选区位置，默认 false）
+    /// </summary>
+    public bool CenterScreenshotAnnotationWindow { get; set; } = false;
+
+    /// <summary>
+    /// 截图标注模式：
+    /// 0: 独立窗口模式 (传统自适应弹窗，可缩放、移动、全屏)
+    /// 1: 全屏原位模式 (Snipaste / 微信风格，选区在桌面原位直接编辑，悬浮工具栏)
+    /// </summary>
+    public int ScreenshotAnnotationMode { get; set; } = 0;
+
+    /// <summary>
+    /// 截图标注工具栏风格：
+    /// 0: Dark (经典暗黑风格)
+    /// 1: Light (白底黑字风格)
+    /// </summary>
+    public int AnnotationToolbarTheme { get; set; } = 1;
+
+    /// <summary>
     /// 是否启用小沐剪贴板功能（默认关闭）
     /// </summary>
     public bool EnableClipboard { get; set; } = false;
@@ -143,6 +162,9 @@ public sealed class GeneralSettings
         LastSaveDirectory = LastSaveDirectory,
         AnnotationStrokeWidth = AnnotationStrokeWidth,
         AnnotationFontSize = AnnotationFontSize,
+        CenterScreenshotAnnotationWindow = CenterScreenshotAnnotationWindow,
+        ScreenshotAnnotationMode = ScreenshotAnnotationMode,
+        AnnotationToolbarTheme = AnnotationToolbarTheme,
         EnableClipboard = EnableClipboard,
         ClipboardPanelBackground = ClipboardPanelBackground,
         EnableClipboardAutoBackup = EnableClipboardAutoBackup,

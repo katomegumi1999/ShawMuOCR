@@ -1,0 +1,761 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ShawMuOCR.ViewModels"
+             xmlns:views="using:ShawMuOCR.Views"
+             x:Class="ShawMuOCR.Views.Pages.ToolsPageView"
+             x:DataType="vm:ToolsViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.ToolCard">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="20" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.15" />
+                    <BrushTransition Property="BorderBrush" Duration="0:0:0.15" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.ToolCard:pointerover">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="Border.ConfigSection">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel Margin="0">
+        <!-- ========================================== -->
+        <!-- 1. 实用工具主页 (两张大卡片) -->
+        <!-- ========================================== -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsSubPageHome}">
+            <StackPanel Spacing="18" Margin="4,0">
+                <!-- 顶部介绍横幅 -->
+                <Border Classes="ConfigSection" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="🛠️" FontSize="20" VerticalAlignment="Center" />
+                            <TextBlock Text="实用工具箱" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="集成高性能图片批量格式转换、智能质量压缩、PDF 与图片互转及文档瘦身，基于 Skia 硬件光栅管线，极速流畅。"
+                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 三个大卡片网格 -->
+                <Grid ColumnDefinitions="*,*,*" Margin="0,4">
+                    <!-- 大卡片 1：图片转换与压缩 -->
+                    <Border Grid.Column="0" Margin="0,0,8,0" Classes="ToolCard" Cursor="Hand" PointerPressed="OnImageConvertCardClick">
+                        <Grid RowDefinitions="Auto,*,Auto">
+                            <StackPanel Grid.Row="0" Spacing="10">
+                                <Border Background="{DynamicResource AccentFillColorTertiaryBrush}" Width="48" Height="48" CornerRadius="12" HorizontalAlignment="Left">
+                                    <TextBlock Text="🖼️" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="图片转换" FontSize="17" FontWeight="SemiBold" />
+                                <WrapPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,6,6">
+                                        <TextBlock Text="批量格式转换" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,6,6">
+                                        <TextBlock Text="智能质量压缩" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,6,6">
+                                        <TextBlock Text="等比尺寸缩放" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="1" Margin="0,14,0,16"
+                                       Text="支持 PNG、JPG、WebP、BMP、ICO 高速互转与质量压缩。支持等比缩放与多核心 CPU 动态并发调度。"
+                                       FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+
+                            <Button Grid.Row="2" Classes="accent" Content="进入图片转换 →" HorizontalAlignment="Right" Command="{Binding OpenImageConvertCommand}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- 大卡片 2：PDF 转换与压缩 -->
+                    <Border Grid.Column="1" Margin="4,0,4,0" Classes="ToolCard" Cursor="Hand" PointerPressed="OnPdfConvertCardClick">
+                        <Grid RowDefinitions="Auto,*,Auto">
+                            <StackPanel Grid.Row="0" Spacing="10">
+                                <Border Background="{DynamicResource AccentFillColorTertiaryBrush}" Width="48" Height="48" CornerRadius="12" HorizontalAlignment="Left">
+                                    <TextBlock Text="📑" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="PDF 转换" FontSize="17" FontWeight="SemiBold" />
+                                <WrapPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,6,6">
+                                        <TextBlock Text="PDF 转图片" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,6,6">
+                                        <TextBlock Text="图片转 PDF" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,6,6">
+                                        <TextBlock Text="PDF 瘦身压缩" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="1" Margin="0,14,0,16"
+                                       Text="基于底层矢量引擎，支持将 PDF 逐页栅格化为高清图片、多图合并为 PDF 以及扫描件深度瘦身压缩。"
+                                       FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+
+                            <Button Grid.Row="2" Classes="accent" Content="进入 PDF 转换 →" HorizontalAlignment="Right" Command="{Binding OpenPdfConvertCommand}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- 大卡片 3：视频极速切分 -->
+                    <Border Grid.Column="2" Margin="8,0,0,0" Classes="ToolCard" Cursor="Hand" PointerPressed="OnVideoCutCardClick">
+                        <Grid RowDefinitions="Auto,*,Auto">
+                            <StackPanel Grid.Row="0" Spacing="10">
+                                <Border Background="{DynamicResource AccentFillColorTertiaryBrush}" Width="48" Height="48" CornerRadius="12" HorizontalAlignment="Left">
+                                    <TextBlock Text="🎬" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="视频切分" FontSize="17" FontWeight="SemiBold" />
+                                <WrapPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,6,6">
+                                        <TextBlock Text="零重编码秒切" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,6,6">
+                                        <TextBlock Text="100% 原画无损" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,6,6">
+                                        <TextBlock Text="音画精准对齐" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <TextBlock Grid.Row="1" Margin="0,14,0,16"
+                                       Text="复用自研 Rust 高性能 MP4 核心管线，无需解压重编码，按关键帧秒级流式裁剪，支持各种普通 MP4 与录屏视频。"
+                                       FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+
+                            <Button Grid.Row="2" Classes="accent" Content="进入视频切分 →" HorizontalAlignment="Right" Command="{Binding OpenVideoCutCommand}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ========================================== -->
+        <!-- 2. 二级页面：图片转换与压缩 -->
+        <!-- ========================================== -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsSubPageImageConvert}">
+            <StackPanel Spacing="14" Margin="4,0">
+                <!-- 顶部面包屑与返回按钮 -->
+                <Border Classes="ConfigSection" Padding="12,10">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Button Content="← 返回实用工具" Padding="8,4" Command="{Binding BackToHomeCommand}" />
+                            <TextBlock Text="|" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="🖼️ 图片批量转换与压缩" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Content="➕ 添加图片文件" Padding="10,4" Click="OnAddImageFilesClick" />
+                            <Button Content="清空列表" Padding="10,4" Command="{Binding ClearImageFilesCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 工作区：左右两列 -->
+                <Grid ColumnDefinitions="1.2*,*">
+                    <!-- 左列：文件拖拽列表 -->
+                    <Border Grid.Column="0" Margin="0,0,8,0" Classes="ConfigSection" VerticalAlignment="Top"
+                            DragDrop.AllowDrop="True">
+                        <Grid RowDefinitions="Auto,Auto">
+                            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock Text="待转换图片列表" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding ImageFiles.Count, StringFormat=({0})}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="支持从资源管理器直接拖入文件" FontSize="11"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontWeight="Normal" VerticalAlignment="Center" />
+                            </Grid>
+                            <Border Grid.Row="1" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" MinHeight="320" MaxHeight="520" VerticalAlignment="Top" Padding="6">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding ImageFiles}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                                        BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,6">
+                                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                                                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding FilePath}" FontSize="10" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding FileSizeText}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Margin="10,0" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" Margin="10,0" />
+                                                        <Button Grid.Column="3" Content="✕" Padding="6,2" FontSize="11"
+                                                                Command="{Binding $parent[UserControl].((vm:ToolsViewModel)DataContext).RemoveImageFileCommand}"
+                                                                CommandParameter="{Binding}" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <!-- 右列：参数设置与输出规则 -->
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="12">
+                        <!-- 1. 执行转换按钮与状态（置于参数配置上方） -->
+                        <Border Classes="ConfigSection">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0" Text="⚡ 执行转换" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding ImageStatusText}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                </Grid>
+                                <ProgressBar Height="8" Minimum="0" Maximum="100" Value="{Binding ImageProgress}" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Button Grid.Column="0" Classes="accent" Content="⚡ 开始批量转换" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            IsEnabled="{Binding !IsImageConverting}" Command="{Binding StartImageConvertCommand}" />
+                                    <Button Grid.Column="1" Content="取消" Margin="8,0,0,0" IsVisible="{Binding IsImageConverting}" Command="{Binding CancelImageConvertCommand}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 2. 格式与压缩参数 -->
+                        <Border Classes="ConfigSection">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="转换与压缩参数" FontSize="13" FontWeight="SemiBold" />
+                                
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Grid.Column="0" Text="目标图像格式" FontSize="12" VerticalAlignment="Center" Width="90" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableImageFormats}" SelectedItem="{Binding SelectedImageFormat}" HorizontalAlignment="Stretch" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Grid.Column="0" Text="压缩质量" FontSize="12" VerticalAlignment="Center" Width="90" />
+                                    <Slider Grid.Column="1" Minimum="10" Maximum="100" Value="{Binding ImageQuality}" Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="2" Text="{Binding ImageQuality, StringFormat={}{0}%}" FontSize="12" Width="36" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Grid.Column="0" Text="尺寸缩放" FontSize="12" VerticalAlignment="Center" Width="90" />
+                                    <Slider Grid.Column="1" Minimum="20" Maximum="150" Value="{Binding ImageScalePercent}" Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="2" Text="{Binding ImageScalePercent, StringFormat={}{0}%}" FontSize="12" Width="36" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 3. 通用输出规则配置 -->
+                        <Border Classes="ConfigSection">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="输出规则配置" FontSize="13" FontWeight="SemiBold" />
+
+                                <RadioButton GroupName="ImgOutDir" Content="跟随原文件路径输出" IsChecked="{Binding ImageOutputToSourceDir}" />
+                                <RadioButton GroupName="ImgOutDir" Content="指定自定义输出路径" IsChecked="{Binding !ImageOutputToSourceDir}" />
+
+                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !ImageOutputToSourceDir}">
+                                    <TextBox Grid.Column="0" Text="{Binding ImageCustomOutputDir}" PlaceholderText="请选择或输入输出目录路径" Margin="0,0,6,0" />
+                                    <Button Grid.Column="1" Content="浏览..." Click="OnSelectImageOutputDirClick" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Grid.Column="0" Text="追加自定义后缀" FontSize="12" VerticalAlignment="Center" Width="100" />
+                                    <TextBox Grid.Column="1" Text="{Binding ImageSuffix}" PlaceholderText="可选，如 _converted (可留空)" />
+                                </Grid>
+
+                                <CheckBox Content="若目标路径已有同名文件，自动追加 _1, _2 避让" IsChecked="{Binding !ImageOverwrite}" />
+
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Grid.Column="0" Text="CPU 并发核心数" FontSize="12" VerticalAlignment="Center" Width="100" />
+                                    <Slider Grid.Column="1" Minimum="1" Maximum="{Binding MaxSystemCpuCores}" Value="{Binding ImageCpuCores}" Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="2" Text="{Binding ImageCpuCores, StringFormat={}{0} 核}" FontSize="12" Width="40" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 4. 运行与错误日志 -->
+                        <Border Classes="ConfigSection" IsVisible="{Binding HasLogs}">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0" Text="📋 运行与报错日志" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="清空日志" Padding="6,2" FontSize="11" Command="{Binding ClearLogsCommand}" />
+                                </Grid>
+
+                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="6" MaxHeight="180">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding ToolLogs}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" FontSize="11" FontFamily="Consolas, monospace" TextWrapping="Wrap" Margin="2,1" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ========================================== -->
+        <!-- 3. 二级页面：PDF 转换与压缩 -->
+        <!-- ========================================== -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsSubPagePdfConvert}">
+            <StackPanel Spacing="14" Margin="4,0">
+                <!-- 顶部面包屑与返回按钮 -->
+                <Border Classes="ConfigSection" Padding="12,10">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Button Content="← 返回实用工具" Padding="8,4" Command="{Binding BackToHomeCommand}" />
+                            <TextBlock Text="|" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="📑 PDF 格式转换与文档压缩" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Content="➕ 添加文件" Padding="10,4" Click="OnAddPdfFilesClick" />
+                            <Button Content="清空列表" Padding="10,4" Command="{Binding ClearPdfFilesCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 模式切换卡片 -->
+                <Border Classes="ConfigSection">
+                    <StackPanel Orientation="Horizontal" Spacing="20">
+                        <RadioButton GroupName="PdfModeGroup" Content="📑 PDF 转图片 (逐页栅格化导出)" IsChecked="{Binding IsPdfToImageMode}" Click="OnPdfToImageRadioClick" />
+                        <RadioButton GroupName="PdfModeGroup" Content="🖼️ 图片转 PDF (多图排版合成)" IsChecked="{Binding IsImageToPdfMode}" Click="OnImageToPdfRadioClick" />
+                        <RadioButton GroupName="PdfModeGroup" Content="🗜️ PDF 瘦身压缩 (重采样减小体积)" IsChecked="{Binding IsPdfCompressMode}" Click="OnPdfCompressRadioClick" />
+                        <RadioButton GroupName="PdfModeGroup" Content="✂️ PDF 分页拆分 (按间隔多卷切片)" IsChecked="{Binding IsPdfSplitMode}" Click="OnPdfSplitRadioClick" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 工作区：左右两列 -->
+                <Grid ColumnDefinitions="1.2*,*">
+                    <!-- 左列：文件列表与排序 (顶部对齐，防止右侧内容变化引发下沉抖动) -->
+                    <Border Grid.Column="0" Margin="0,0,8,0" Classes="ConfigSection" VerticalAlignment="Top" DragDrop.AllowDrop="True">
+                        <Grid RowDefinitions="Auto,Auto">
+                            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock Text="文件列表" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding PdfFiles.Count, StringFormat=({0})}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="支持拖入文件 | 多图转 PDF 支持调序" FontSize="11"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontWeight="Normal" VerticalAlignment="Center" />
+                            </Grid>
+                            <Border Grid.Row="1" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" MinHeight="320" MaxHeight="520" VerticalAlignment="Top" Padding="6">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding PdfFiles}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                                        BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,6">
+                                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+                                                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding FilePath}" FontSize="10" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding FileSizeText}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Margin="8,0" />
+                                                        
+                                                        <!-- 状态展示 -->
+                                                        <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="11" VerticalAlignment="Center" Margin="6,0"
+                                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+
+                                                        <!-- 上移下移排序按钮 (仅在多图转 PDF 时尤其实用) -->
+                                                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="4,0">
+                                                            <Button Content="▲" Padding="5,2" FontSize="10"
+                                                                    Command="{Binding $parent[UserControl].((vm:ToolsViewModel)DataContext).MovePdfFileUpCommand}"
+                                                                    CommandParameter="{Binding}" />
+                                                            <Button Content="▼" Padding="5,2" FontSize="10"
+                                                                    Command="{Binding $parent[UserControl].((vm:ToolsViewModel)DataContext).MovePdfFileDownCommand}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </StackPanel>
+
+                                                        <Button Grid.Column="4" Content="✕" Padding="6,2" FontSize="11"
+                                                                Command="{Binding $parent[UserControl].((vm:ToolsViewModel)DataContext).RemovePdfFileCommand}"
+                                                                CommandParameter="{Binding}" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <!-- 右列：参数设置与输出规则 -->
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="12">
+                        <!-- 1. 执行转换按钮与状态（置于参数配置上方） -->
+                        <Border Classes="ConfigSection">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0" Text="⚡ 执行处理" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding PdfStatusText}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" MaxWidth="280" />
+                                </Grid>
+                                <ProgressBar Height="8" Minimum="0" Maximum="100" Value="{Binding PdfProgress}" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Button Grid.Column="0" Classes="accent" Content="⚡ 开始执行处理" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            IsEnabled="{Binding !IsPdfConverting}" Command="{Binding StartPdfConvertCommand}" />
+                                    <Button Grid.Column="1" Content="取消" Margin="8,0,0,0" IsVisible="{Binding IsPdfConverting}" Command="{Binding CancelPdfConvertCommand}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 2. PDF 参数配置 -->
+                        <Border Classes="ConfigSection">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="参数配置" FontSize="13" FontWeight="SemiBold" />
+
+                                <!-- PDF 转图片模式下的格式选择 -->
+                                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsPdfToImageMode}">
+                                    <TextBlock Grid.Column="0" Text="导出图片格式" FontSize="12" VerticalAlignment="Center" Width="90" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding AvailablePdfTargetFormats}" SelectedItem="{Binding SelectedPdfTargetFormat}" HorizontalAlignment="Stretch" />
+                                </Grid>
+
+                                <!-- 拆分间隔配置 (仅在 ✂️ PDF 分页拆分模式下显示) -->
+                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,8" IsVisible="{Binding CanShowSplitInterval}">
+                                    <StackPanel Spacing="6">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <TextBlock Grid.Column="0" Text="拆分间隔(页)" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Width="85" />
+                                            <NumericUpDown Grid.Column="1" Minimum="0" Maximum="9999" Increment="1" FormatString="0"
+                                                           Value="{Binding PdfSplitInterval}" Margin="0,0,8,0" />
+                                            <TextBlock Grid.Column="2" Text="{Binding PdfSplitIntervalSummary}" VerticalAlignment="Center" FontSize="11"
+                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold" />
+                                        </Grid>
+                                        <TextBlock Text="💡 默认 1 为每 1 页拆为独立单页 PDF；设为 2 则每 2 页拆为一份（以此类推）；设为 0 为不拆分(保持整份输出)。"
+                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 图片转 PDF 模式下的选项 -->
+                                <StackPanel Spacing="8" IsVisible="{Binding IsImageToPdfMode}">
+                                    <CheckBox Content="将所有图片合并为单个完整 PDF" IsChecked="{Binding MergeImagesToSinglePdf}" />
+                                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding MergeImagesToSinglePdf}">
+                                        <TextBlock Grid.Column="0" Text="合并文件名" FontSize="12" VerticalAlignment="Center" Width="90" />
+                                        <TextBox Grid.Column="1" Text="{Binding MergedPdfFileName}" />
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- 压缩质量（转图片与压缩模式可用） -->
+                                <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsPdfSplitMode}">
+                                    <TextBlock Grid.Column="0" Text="压缩质量" FontSize="12" VerticalAlignment="Center" Width="90" />
+                                    <Slider Grid.Column="1" Minimum="10" Maximum="100" Value="{Binding PdfQuality}" Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="2" Text="{Binding PdfQuality, StringFormat={}{0}%}" FontSize="12" Width="36" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 3. 通用输出规则配置 -->
+                        <Border Classes="ConfigSection">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="输出规则配置" FontSize="13" FontWeight="SemiBold" />
+
+                                <RadioButton GroupName="PdfOutDir" Content="跟随原文件路径输出" IsChecked="{Binding PdfOutputToSourceDir}" />
+                                <RadioButton GroupName="PdfOutDir" Content="指定自定义输出路径" IsChecked="{Binding !PdfOutputToSourceDir}" />
+
+                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !PdfOutputToSourceDir}">
+                                    <TextBox Grid.Column="0" Text="{Binding PdfCustomOutputDir}" PlaceholderText="请选择或输入输出目录路径" Margin="0,0,6,0" />
+                                    <Button Grid.Column="1" Content="浏览..." Click="OnSelectPdfOutputDirClick" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Grid.Column="0" Text="追加自定义后缀" FontSize="12" VerticalAlignment="Center" Width="100" />
+                                    <TextBox Grid.Column="1" Text="{Binding PdfSuffix}" PlaceholderText="可选，如 _converted (可留空)" />
+                                </Grid>
+
+                                <CheckBox Content="若目标路径已有同名文件，自动追加 _1, _2 避让" IsChecked="{Binding !PdfOverwrite}" />
+
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Grid.Column="0" Text="CPU 并发核心数" FontSize="12" VerticalAlignment="Center" Width="100" />
+                                    <Slider Grid.Column="1" Minimum="1" Maximum="{Binding MaxSystemCpuCores}" Value="{Binding PdfCpuCores}" Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="2" Text="{Binding PdfCpuCores, StringFormat={}{0} 核}" FontSize="12" Width="40" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 4. 任务执行与错误日志记录面板 -->
+                        <Border Classes="ConfigSection" IsVisible="{Binding HasLogs}">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0" Text="📋 运行与报错日志" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="清空日志" Padding="6,2" FontSize="11" Command="{Binding ClearLogsCommand}" />
+                                </Grid>
+
+                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="6" MaxHeight="180">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding ToolLogs}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" FontSize="11" FontFamily="Consolas, monospace" TextWrapping="Wrap" Margin="2,1" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ========================================== -->
+        <!-- 3. 二级页面：视频切分（Rust 零重编码极速秒切） -->
+        <!-- ========================================== -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsSubPageVideoCut}">
+            <StackPanel Spacing="14" Margin="4,0">
+                <!-- 顶部面包屑与返回按钮 -->
+                <Border Classes="ConfigSection" Padding="12,10">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Button Content="← 返回实用工具" Padding="8,4" Command="{Binding BackToHomeCommand}" />
+                            <TextBlock Text="|" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="🎬 视频无损极速秒切" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button Content="➕ 添加视频" Padding="10,4" Click="OnAddVideoFilesClick" />
+                            <Button Content="清空列表" Padding="10,4" Command="{Binding ClearVideoFilesCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 工作区：左侧列表与控制 / 中间大部分视频播放与参数 -->
+                <Grid ColumnDefinitions="320,*">
+                    <!-- 左侧列：文件列表与执行控制 -->
+                    <StackPanel Grid.Column="0" Margin="0,0,12,0" Spacing="12">
+                        <!-- 待切分视频列表卡片 -->
+                        <Border Classes="ConfigSection" DragDrop.AllowDrop="True">
+                            <Grid RowDefinitions="Auto,*">
+                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                                    <TextBlock Grid.Column="0" Text="{Binding VideoFiles.Count, StringFormat=待切分视频 ({0})}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="支持拖入视频" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                </Grid>
+
+                                <!-- 文件列表（点击项即刻切换中央播放画面） -->
+                                <ListBox Grid.Row="1" ItemsSource="{Binding VideoFiles}" SelectedItem="{Binding SelectedVideoFile}"
+                                         MinHeight="280" MaxHeight="450" Background="Transparent">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ToolFileItem">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,2">
+                                                <TextBlock Grid.Column="0" Text="🎬" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                    <TextBlock Text="{Binding FileName}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding FileSizeText}" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="11" VerticalAlignment="Center" Margin="4,0"
+                                                           Classes.success="{Binding IsSuccess}" Classes.error="{Binding !IsSuccess}" />
+                                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                                    <Button Content="↑" Padding="4,2" FontSize="11" ToolTip.Tip="上移"
+                                                            Command="{Binding $parent[UserControl].((vm:ToolsViewModel)DataContext).MoveVideoFileUpCommand}"
+                                                            CommandParameter="{Binding}" />
+                                                    <Button Content="↓" Padding="4,2" FontSize="11" ToolTip.Tip="下移"
+                                                            Command="{Binding $parent[UserControl].((vm:ToolsViewModel)DataContext).MoveVideoFileDownCommand}"
+                                                            CommandParameter="{Binding}" />
+                                                    <Button Content="✕" Padding="4,2" FontSize="11" ToolTip.Tip="移除"
+                                                            Command="{Binding $parent[UserControl].((vm:ToolsViewModel)DataContext).RemoveVideoFileCommand}"
+                                                            CommandParameter="{Binding}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </Border>
+
+                        <!-- 执行切片卡片 -->
+                        <Border Classes="ConfigSection">
+                            <StackPanel Spacing="10">
+                                <ProgressBar Height="8" Minimum="0" Maximum="100" Value="{Binding VideoProgress}" />
+                                <TextBlock Text="{Binding VideoStatusText}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Button Grid.Column="0" Classes="accent" Content="🚀 开始极速秒切当前视频" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                            IsEnabled="{Binding !IsVideoCutting}" Command="{Binding StartVideoCutCommand}" />
+                                    <Button Grid.Column="1" Content="取消" Margin="8,0,0,0" IsVisible="{Binding IsVideoCutting}" Command="{Binding CancelVideoCutCommand}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 截取时间段设定（置于秒切按钮正下方） -->
+                        <Border Classes="ConfigSection">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="⏱️ 截取时间段设定" FontWeight="SemiBold" FontSize="13" />
+
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Grid.Column="0" Text="开始时间" FontSize="12" VerticalAlignment="Center" Width="70" />
+                                    <TextBox Grid.Column="1" Text="{Binding VideoStartTime}" PlaceholderText="例如 00:00:00 或 00:00 或 10.5" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Grid.Column="0" Text="结束时间" FontSize="12" VerticalAlignment="Center" Width="70" />
+                                    <TextBox Grid.Column="1" Text="{Binding VideoEndTime}" PlaceholderText="例如 00:01:30 或 01:30 或 90" />
+                                </Grid>
+
+                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,8">
+                                    <TextBlock Text="💡 切片由自研 Rust 核心按 IDR 关键帧直接提取媒体字节，零重编码秒级导出，画质 100% 无损。"
+                                               FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" LineHeight="16" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 中间大部分区域：视频播放器与切片配置 -->
+                    <StackPanel Grid.Column="1" Spacing="12">
+                        <!-- 核心大面积：视频硬件硬解实时画框 -->
+                        <Border Classes="ConfigSection" Padding="14">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0" Text="📺 视频实时硬件硬解预览" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <TextBlock Text="GPU 零拷贝硬解渲染" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                        <Button Padding="8,4" FontSize="11" ToolTip.Tip="将视频播放器独立呼出为自由大小窗口"
+                                                IsEnabled="{Binding HasLoadedVideo}"
+                                                IsVisible="{Binding !IsWindowPoppedOut}"
+                                                Command="{Binding PopOutVideoWindowCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <TextBlock Text="⧉" FontSize="12" />
+                                                <TextBlock Text="独立窗口" FontSize="11" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="accent" Padding="8,4" FontSize="11" ToolTip.Tip="将独立窗口收回主界面"
+                                                IsVisible="{Binding IsWindowPoppedOut}"
+                                                Command="{Binding PopInVideoWindowCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <TextBlock Text="↙" FontSize="11" FontWeight="Bold" />
+                                                <TextBlock Text="收回主界面" FontSize="11" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- 超大画框容器 -->
+                                <Border Background="#101012"
+                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        ClipToBounds="True"
+                                        MinHeight="360"
+                                        Height="380">
+                                    <Panel>
+                                        <!-- 原生 HWND 播放器宿主（始终保持可见以保持 HWND 常驻可用） -->
+                                        <views:RecordingPreviewControl x:Name="VideoPreviewHost"
+                                                                      TargetAspectRatio="1.7777"
+                                                                      HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center" />
+
+                                        <!-- 未选择视频时的占位提示蒙版 -->
+                                        <Border Background="#18181B" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                IsVisible="{Binding !HasLoadedVideo}">
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                                                <TextBlock Text="🎬" FontSize="36" HorizontalAlignment="Center" Opacity="0.6" />
+                                                <TextBlock Text="在左侧选择或直接拖入视频即可在此硬件硬解预览"
+                                                           FontSize="13" FontWeight="Medium"
+                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                           HorizontalAlignment="Center" />
+                                                <TextBlock Text="空格键可随时暂停/播放 · 拖动下方时间轴可定位画面"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           HorizontalAlignment="Center" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- 独立窗口呼出时的占位提示与收回蒙版 -->
+                                        <Border Background="#141416" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                IsVisible="{Binding IsWindowPoppedOut}">
+                                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                                                <TextBlock Text="📺" FontSize="38" HorizontalAlignment="Center" Opacity="0.7" />
+                                                <TextBlock Text="视频画面已在独立自由窗口中播放"
+                                                           FontSize="14" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                           HorizontalAlignment="Center" />
+                                                <TextBlock Text="您可以随意拖动调整独立窗口的大小、置顶播放或全屏预览"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           HorizontalAlignment="Center" />
+                                                <Button Classes="accent" Margin="0,6,0,0" Padding="14,6"
+                                                        HorizontalAlignment="Center"
+                                                        Command="{Binding PopInVideoWindowCommand}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <TextBlock Text="↙" FontSize="12" FontWeight="Bold" />
+                                                        <TextBlock Text="收回至主界面" FontSize="12" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                    </Panel>
+                                </Border>
+
+                                <!-- 播放控制与时间轴 -->
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <Button Grid.Column="0" Padding="12,6" Command="{Binding TogglePlayerPlayCommand}"
+                                                IsEnabled="{Binding HasLoadedVideo}">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="▶ 播放" IsVisible="{Binding !IsPlayerPlaying}" />
+                                                <TextBlock Text="⏸ 暂停" IsVisible="{Binding IsPlayerPlaying}" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Slider Grid.Column="1" Margin="12,0" Minimum="0"
+                                                Maximum="{Binding PlayerDuration}"
+                                                Value="{Binding PlayerCurrentTime}"
+                                                SmallChange="0.05"
+                                                LargeChange="0.5"
+                                                IsEnabled="{Binding HasLoadedVideo}" />
+
+                                        <TextBlock Grid.Column="2" Text="{Binding PlayerTimeText}" FontSize="12"
+                                                   FontFamily="Consolas, monospace" VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <!-- 一键设置切片起止点快捷操作 -->
+                                    <Grid ColumnDefinitions="*,*">
+                                        <Button Grid.Column="0" Margin="0,0,6,0" Content="📍 将当前时刻设为起点"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                ToolTip.Tip="将当前播放时刻自动填入开始时间输入框"
+                                                IsEnabled="{Binding HasLoadedVideo}"
+                                                Command="{Binding SetCurrentTimeToStartCommand}" />
+                                        <Button Grid.Column="1" Margin="6,0,0,0" Content="📍 将当前时刻设为终点"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                ToolTip.Tip="将当前播放时刻自动填入结束时间输入框"
+                                                IsEnabled="{Binding HasLoadedVideo}"
+                                                Command="{Binding SetCurrentTimeToEndCommand}" />
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 通用输出规则配置 -->
+                        <Border Classes="ConfigSection">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="📁 通用输出规则" FontWeight="SemiBold" FontSize="13" />
+
+                                <RadioButton GroupName="VideoOutDir" Content="跟随原文件路径输出" IsChecked="{Binding VideoOutputToSourceDir}" />
+                                <RadioButton GroupName="VideoOutDir" Content="指定自定义输出路径" IsChecked="{Binding !VideoOutputToSourceDir}" />
+
+                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !VideoOutputToSourceDir}">
+                                    <TextBox Grid.Column="0" Text="{Binding VideoCustomOutputDir}" PlaceholderText="输出目录路径" Margin="0,0,6,0" />
+                                    <Button Grid.Column="1" Content="浏览..." Click="OnSelectVideoOutputDirClick" />
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Grid.Column="0" Text="追加后缀" FontSize="12" VerticalAlignment="Center" Width="70" />
+                                    <TextBox Grid.Column="1" Text="{Binding VideoSuffix}" PlaceholderText="可选，如 _cut (可留空)" />
+                                </Grid>
+
+                                <CheckBox Content="若同名文件自动追加 _1, _2 避让" IsChecked="{Binding !VideoOverwrite}" />
+
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Grid.Column="0" Text="CPU 并发核心" FontSize="12" VerticalAlignment="Center" Width="85" />
+                                    <Slider Grid.Column="1" Minimum="1" Maximum="{Binding MaxSystemCpuCores}" Value="{Binding VideoCpuCores}" Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="2" Text="{Binding VideoCpuCores, StringFormat={}{0} 核}" FontSize="12" Width="40" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Panel>
+</UserControl>

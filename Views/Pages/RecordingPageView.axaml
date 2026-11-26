@@ -361,6 +361,15 @@
                                     Padding="12,9"
                                     FontSize="13"
                                     ToolTip.Tip="拖拽框选屏幕任意录制区域，选定后立即开始录制" />
+                            <Button Content="{Binding PauseResumeText}"
+                                    Command="{Binding TogglePauseRecordingCommand}"
+                                    Classes="subtle"
+                                    IsVisible="{Binding IsRecording}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Padding="12,9"
+                                    FontSize="13"
+                                    ToolTip.Tip="暂停期间不录入画面与声音；继续后自动无缝衔接，暂停时长不会出现在最终视频里" />
                             <Button Content="⏹  停止录制"
                                     Command="{Binding StopRecordingCommand}"
                                     IsVisible="{Binding IsRecording}"

@@ -37,7 +37,7 @@ public sealed class HttpOcrServer : IDisposable
     private readonly IOcrEngineFactory _engineFactory;
     private readonly ISettingsService _settingsService;
     private readonly ILoggerService? _logger;
-    private readonly IOcrTextSorter _textSorter = new DefaultOcrTextSorter();
+    private readonly IOcrTextSorter _textSorter;
 
     /// <summary>
     /// 单个请求体的最大大小上限（字节）。小于等于 0 表示无限制（不限制请求体大小）。
@@ -151,6 +151,10 @@ public sealed class HttpOcrServer : IDisposable
         _engineFactory = engineFactory ?? throw new ArgumentNullException(nameof(engineFactory));
         _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         _logger = logger;
+
+        // 外部调用方拿到的文本必须和本机截图 / 批量完全一致，因此共用同一份排版设置
+        _textSorter = new DefaultOcrTextSorter(
+            () => OcrTextLayoutModes.Parse(settingsService.Current.Ocr.TextLayoutMode));
     }
 
     /// <summary>

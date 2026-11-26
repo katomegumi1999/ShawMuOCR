@@ -19,6 +19,36 @@ internal static class OcrCjkTextHelper
     }
 
     /// <summary>
+    /// 计算两段文字拼接时应插入的分隔符。供排版解析在「行内块之间」与「段内行之间」共用，
+    /// 保证同一套拼接口径。
+    ///
+    /// 规则顺序有讲究：先判 CJK（中文之间绝不加空格），再判连字符断词，
+    /// 最后才是「后接标点不留空格」—— 否则「中文，中文」会走到标点分支、
+    /// 「word- word」会走到空格分支，两种都会多出空格。
+    /// </summary>
+    public static string Separator(char previous, char next)
+    {
+        if (IsCjk(previous) && IsCjk(next))
+        {
+            return string.Empty;
+        }
+
+        // 英文折行断词：inter- / national → 这里不给空格，行尾连字符由调用方决定是否吃掉
+        if (previous == '-')
+        {
+            return string.Empty;
+        }
+
+        // 后接标点（中英文标点、括号、引号）时不留空格
+        if (char.IsPunctuation(next) || char.IsSymbol(next))
+        {
+            return string.Empty;
+        }
+
+        return " ";
+    }
+
+    /// <summary>
     /// 将一段文本并入已有的 <see cref="System.Text.StringBuilder"/>：
     /// 两端均为 CJK 时直接相连（中文无需空格），否则补一个半角空格作为西文单词分隔。
     /// 调用方需保证 <paramref name="text"/> 已去除首尾空白且非空。

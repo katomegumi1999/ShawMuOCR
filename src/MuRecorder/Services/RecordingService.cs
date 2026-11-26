@@ -18,6 +18,7 @@ public sealed class RecordingService : IAsyncDisposable
     private readonly object _gate = new();
     private RecorderSafeHandle? _handle;
     private bool _isRecording;
+    private bool _isPaused;
     private IntPtr _previewHwnd;
     private bool _disposed;
 
@@ -96,6 +97,18 @@ public sealed class RecordingService : IAsyncDisposable
             lock (_gate)
             {
                 return _isRecording;
+            }
+        }
+    }
+
+    /// <summary>是否处于暂停中。暂停期间时间轴冻结，恢复后产出的仍是同一个连续文件。</summary>
+    public bool IsPaused
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _isPaused;
             }
         }
     }
@@ -225,6 +238,7 @@ public sealed class RecordingService : IAsyncDisposable
             {
                 _handle = handle;
                 _isRecording = true;
+                _isPaused = false;
                 if (_previewHwnd != IntPtr.Zero)
                 {
                     RecorderNative.recorder_set_preview_hwnd(handle, (ulong)_previewHwnd.ToInt64());
@@ -280,7 +294,63 @@ public sealed class RecordingService : IAsyncDisposable
         });
     }
 
-    /// <summary>停止录制（阻塞到文件落定；幂等）。</summary>
+    /// <summary>
+/// 暂停录制。原生侧只冻结时间轴（毫秒级），但仍在后台线程调用，遵守
+/// 「create/start/stop/destroy 不在 UI 线程直调」的线程规则。
+/// 未录制时为空操作。
+/// </summary>
+    public Task PauseAsync()
+    {
+        return Task.Run(PauseCore);
+    }
+
+    private void PauseCore()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            if (!_isRecording || _isPaused || _handle is not { IsInvalid: false, IsClosed: false } handle)
+            {
+                return;
+            }
+
+            // 暂停只是置位 + 状态切换，不 join 线程，持锁调用不会卡 UI 之外的任何路径；
+            // 持锁是为了不与 StopCore 的「取句柄 → 释放」交错（否则可能调已释放的句柄）。
+            int rc = RecorderNative.recorder_pause(handle);
+            if (rc != (int)MuRecorder.Interop.RecorderResult.Ok)
+            {
+                throw NewException(rc, handle);
+            }
+            _isPaused = true;
+        }
+    }
+
+    /// <summary>继续录制。未录制或未暂停时为空操作。</summary>
+    public Task ResumeAsync()
+    {
+        return Task.Run(ResumeCore);
+    }
+
+    private void ResumeCore()
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            if (!_isRecording || !_isPaused || _handle is not { IsInvalid: false, IsClosed: false } handle)
+            {
+                return;
+            }
+
+            int rc = RecorderNative.recorder_resume(handle);
+            if (rc != (int)MuRecorder.Interop.RecorderResult.Ok)
+            {
+                throw NewException(rc, handle);
+            }
+            _isPaused = false;
+        }
+    }
+
+    /// <summary>停止录制（阻塞到文件落定；幂等）。暂停中可直接停止。</summary>
     public Task StopAsync()
     {
         return Task.Run(StopCore);
@@ -294,6 +364,7 @@ public sealed class RecordingService : IAsyncDisposable
             handle = _handle;
             _handle = null;
             _isRecording = false;
+            _isPaused = false;
         }
         if (handle is null)
         {
@@ -363,6 +434,7 @@ public sealed class RecordingService : IAsyncDisposable
                 return;
             }
             _isRecording = false;
+            _isPaused = false;
             native = _handle is { IsInvalid: false } h ? GetLastError(h) : string.Empty;
         }
         var detail = string.IsNullOrWhiteSpace(native) ? message : $"{message}：{native}";

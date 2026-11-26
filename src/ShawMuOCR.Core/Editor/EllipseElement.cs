@@ -100,6 +100,20 @@ public sealed class EllipseElement : IImageElement
         Bottom = newBounds.Bottom;
     }
 
+    public void RestoreState(IImageElement state)
+    {
+        if (state is EllipseElement el)
+        {
+            Left = el.Left;
+            Top = el.Top;
+            Right = el.Right;
+            Bottom = el.Bottom;
+            Color = el.Color;
+            StrokeWidth = el.StrokeWidth;
+            Rotation = el.Rotation;
+        }
+    }
+
     public IImageElement Clone()
     {
         return new EllipseElement

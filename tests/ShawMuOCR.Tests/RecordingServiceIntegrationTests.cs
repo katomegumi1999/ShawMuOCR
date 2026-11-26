@@ -85,6 +85,29 @@ public class RecordingServiceIntegrationTests
     }
 
     [Fact]
+    public async Task PauseResume_WithoutStart_AreNoOps()
+    {
+        await using var service = NewService();
+        // 幂等语义：未开始录制时暂停/继续不应抛异常，也不应改变任何状态
+        await service.PauseAsync();
+        await service.ResumeAsync();
+        Assert.False(service.IsRecording);
+        Assert.False(service.IsPaused);
+    }
+
+    [Fact]
+    public void PauseResume_ExportsRejectNullHandle()
+    {
+        if (!RecordingService.IsAvailable) return;
+
+        // 守住“新宿主 + 旧 DLL”的错配：旧 DLL 没有这两个导出会直接 EntryPointNotFoundException。
+        // 空句柄在 Rust 侧被明确拒绝为 Invalid，不触碰任何录制资源。
+        using var handle = new RecorderSafeHandle();
+        Assert.Equal((int)RecorderResult.Invalid, RecorderNative.recorder_pause(handle));
+        Assert.Equal((int)RecorderResult.Invalid, RecorderNative.recorder_resume(handle));
+    }
+
+    [Fact]
     public async Task DoubleStart_RejectedWithStateError()
     {
         await using var service = NewService();
@@ -236,6 +259,121 @@ public class RecordingServiceIntegrationTests
             $"stsz 样本数 {sampleCount} 与编码帧数 {midStats.Value.FramesEncoded} 明显不符");
     }
 
+    /// <summary>
+    /// 暂停/继续的端到端校验：暂停期间 stats.ElapsedMs 冻结、LastError 保持 0（避免轮询器
+    /// 把暂停误判成异常停止）；继续后时长恢复增长；成片时长剔除暂停段。
+    /// 桌面静止时 DXGI 不产帧，退化为只验证前端语义（与 <see cref="Record_ShortClip_ProducesFastStartMp4"/> 同一约定）。
+    /// </summary>
+    [Trait("Category", "Slow")]
+    [Fact]
+    public async Task Record_PauseResume_FreezesStatsAndExcludesPauseFromFile()
+    {
+        var capture = new WindowsScreenCaptureService();
+        var bounds = capture.GetVirtualScreenBounds();
+        int w = Math.Min(320, bounds.Width);
+        int h = Math.Min(240, bounds.Height);
+        Assert.True(w >= 16 && h >= 16, "虚拟桌面尺寸过小，无法构造有效录制区域");
+
+        var output = Path.Combine(Path.GetTempPath(), $"shawmu_rec_pause_{Guid.NewGuid():N}.mp4");
+        if (File.Exists(output))
+        {
+            File.Delete(output);
+        }
+
+        await using var service = NewService();
+        var options = new RecordingOptions
+        {
+            Region = new ScreenRect(bounds.X, bounds.Y, w, h),
+            Fps = 15,
+            BitrateKbps = 2000,
+            Encoder = EncoderPreference.Soft,
+            CaptureCursor = false,
+            OutputPath = output,
+        };
+
+        await service.StartAsync(options);
+        Assert.True(service.IsRecording);
+        Assert.False(service.IsPaused);
+        var wall = System.Diagnostics.Stopwatch.StartNew();
+        ulong capturedFrames = 0;
+
+        try
+        {
+            await Task.Delay(1200);
+            var beforePause = service.PollStats();
+            Assert.NotNull(beforePause);
+            capturedFrames = beforePause.Value.FramesCaptured;
+
+            await service.PauseAsync();
+            Assert.True(service.IsPaused);
+
+            var pauseStarted = service.PollStats();
+            Assert.NotNull(pauseStarted);
+            await Task.Delay(1500);
+            var duringPause = service.PollStats();
+            Assert.NotNull(duringPause);
+
+            // 暂停期间时间轴必须冻结（采样与调度抖动容许 100ms，绝不允许再走满 1.5s）。
+            Assert.True(
+                duringPause.Value.ElapsedMs <= pauseStarted.Value.ElapsedMs + 100,
+                $"暂停期间 elapsed 仍在增长：{pauseStarted.Value.ElapsedMs} → {duringPause.Value.ElapsedMs} ms");
+            Assert.Equal(0, duringPause.Value.LastError);
+
+            await service.ResumeAsync();
+            Assert.False(service.IsPaused);
+
+            await Task.Delay(1200);
+            var afterResume = service.PollStats();
+            Assert.NotNull(afterResume);
+            Assert.True(
+                afterResume.Value.ElapsedMs >= duringPause.Value.ElapsedMs + 700,
+                $"继续后 elapsed 未恢复增长：{duringPause.Value.ElapsedMs} → {afterResume.Value.ElapsedMs} ms");
+
+            if (beforePause.Value.FramesCaptured == 0)
+            {
+                // 静止桌面拿不到首帧（DXGI 语义），无法产出 moov；
+                // 暂停语义已由上面的 stats 断言与 Rust TimelineClock 单测覆盖。
+                _output.WriteLine("桌面静止：DXGI 未交付首帧，本用例只验证暂停/继续的时间轴语义");
+                await Assert.ThrowsAnyAsync<RecordingException>(() => service.StopAsync());
+                File.Delete(output);
+                return;
+            }
+
+            await service.StopAsync();
+            Assert.False(service.IsPaused);
+        }
+        finally
+        {
+            wall.Stop();
+            try
+            {
+                await service.StopAsync();
+            }
+            catch (RecordingException)
+            {
+            }
+        }
+
+        Assert.True(File.Exists(output), "停止后文件必须存在");
+        var bytes = File.ReadAllBytes(output);
+        var moov = FindMoov(bytes);
+
+        int stszAt = moov.IndexOf("stsz"u8);
+        Assert.True(stszAt > 0, "moov 缺少 stsz 样本尺寸表");
+        uint sampleCount = BinaryPrimitives.ReadUInt32BigEndian(moov.Slice(stszAt + 12, 4));
+        Assert.True(sampleCount > 0, "H.264 轨道没有写入任何样本");
+
+        double movieMs = ReadMovieDurationMs(moov);
+        Assert.True(movieMs > 0, "成片时长必须大于 0");
+        Assert.True(
+            movieMs < wall.Elapsed.TotalMilliseconds - 800,
+            $"成片时长 {movieMs:F0} ms 未剔除暂停段（总墙钟 {wall.Elapsed.TotalMilliseconds:F0} ms）");
+        _output.WriteLine(
+            $"捕获 {capturedFrames} 帧，成片 {movieMs:F0} ms，总墙钟 {wall.Elapsed.TotalMilliseconds:F0} ms");
+
+        File.Delete(output);
+    }
+
     private static RecordingOptions ValidOptions(string outputPath)
     {
         var capture = new WindowsScreenCaptureService();
@@ -353,6 +491,55 @@ public class RecordingServiceIntegrationTests
         Assert.True(moov.IndexOf("esds"u8) >= 0, "moov 缺少 esds（AAC 配置）");
 
         File.Delete(output);
+    }
+
+    private static ReadOnlySpan<byte> FindMoov(byte[] bytes)
+    {
+        int scanAt = 0;
+        while (scanAt + 8 <= bytes.Length)
+        {
+            var box = ReadBoxHeader(bytes, scanAt);
+            long size = box.Size;
+            if (size == 1)
+            {
+                size = (long)BinaryPrimitives.ReadUInt64BigEndian(new ReadOnlySpan<byte>(bytes, scanAt + 8, 8));
+            }
+            if (size < 8)
+            {
+                break;
+            }
+            if (box.Type == "moov")
+            {
+                return new ReadOnlySpan<byte>(bytes, scanAt, (int)size);
+            }
+            scanAt += (int)size;
+        }
+        throw new Xunit.Sdk.XunitException("文件里找不到 moov 盒");
+    }
+
+    /// <summary>从 moov 的 mvhd 读成片时长（ms）。mvhd timescale 固定 1000。</summary>
+    private static double ReadMovieDurationMs(ReadOnlySpan<byte> moov)
+    {
+        int at = moov.IndexOf("mvhd"u8);
+        Assert.True(at > 0, "moov 缺少 mvhd");
+
+        // at 指向盒类型，body（version/flags 起）在 at + 4。
+        byte version = moov[at + 4];
+        uint timescale;
+        ulong duration;
+        if (version == 1)
+        {
+            timescale = BinaryPrimitives.ReadUInt32BigEndian(moov.Slice(at + 4 + 20, 4));
+            duration = BinaryPrimitives.ReadUInt64BigEndian(moov.Slice(at + 4 + 24, 8));
+        }
+        else
+        {
+            timescale = BinaryPrimitives.ReadUInt32BigEndian(moov.Slice(at + 4 + 12, 4));
+            duration = BinaryPrimitives.ReadUInt32BigEndian(moov.Slice(at + 4 + 16, 4));
+        }
+
+        Assert.True(timescale > 0, "mvhd timescale 非法");
+        return duration * 1000.0 / timescale;
     }
 
     private static (uint Size, string Type) ReadBoxHeader(byte[] bytes, int offset)
@@ -620,6 +807,27 @@ public class RecordingServiceIntegrationTests
         vm.SetAnnotationTool("Text");
         Assert.Equal(0, vm.SelectedAnnotationToolIndex);
         Assert.False(vm.IsAnnotationTextToolSelected);
+    }
+
+    [Fact]
+    public void RecordingViewModel_PauseResumeText_TracksIsPaused()
+    {
+        var vm = new MuRecorder.ViewModels.RecordingViewModel(
+            new SimpleCaptureService(),
+            new SimpleSelectionService());
+
+        Assert.False(vm.IsPaused);
+        Assert.Equal("⏸  暂停录制", vm.PauseResumeText);
+
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        vm.IsPaused = true;
+        Assert.Equal("▶  继续录制", vm.PauseResumeText);
+        Assert.Contains(nameof(vm.PauseResumeText), changed);
+
+        vm.IsPaused = false;
+        Assert.Equal("⏸  暂停录制", vm.PauseResumeText);
     }
 
     private class SimpleCaptureService : IScreenCaptureService

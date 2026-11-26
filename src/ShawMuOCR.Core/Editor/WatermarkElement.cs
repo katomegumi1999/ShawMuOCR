@@ -208,6 +208,22 @@ public sealed class WatermarkElement : IImageElement
         ImageHeight = (int)Math.Max(10, newBounds.Height);
     }
 
+    public void RestoreState(IImageElement state)
+    {
+        if (state is WatermarkElement w)
+        {
+            Text = w.Text;
+            Color = w.Color;
+            FontSize = w.FontSize;
+            Density = w.Density;
+            Opacity = w.Opacity;
+            Rotation = w.Rotation;
+            IsTiled = w.IsTiled;
+            ImageWidth = w.ImageWidth;
+            ImageHeight = w.ImageHeight;
+        }
+    }
+
     public IImageElement Clone()
     {
         return new WatermarkElement

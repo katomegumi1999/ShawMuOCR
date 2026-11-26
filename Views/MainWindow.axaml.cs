@@ -126,6 +126,10 @@ public partial class MainWindow : Window
                 if (TranslatePageHost != null && TranslatePageHost.Children.Count == 0)
                     TranslatePageHost.Children.Add(new TranslatePageView { DataContext = _viewModel.TranslateVm });
                 break;
+            case AppNavPage.Tools:
+                if (ToolsPageHost != null && ToolsPageHost.Children.Count == 0 && _viewModel != null)
+                    ToolsPageHost.Children.Add(new ToolsPageView { DataContext = _viewModel.ToolsVm });
+                break;
             case AppNavPage.Clipboard:
                 // 剪贴板视图强依赖 ClipboardVm：服务尚未就绪时不装配，等 ClipboardVm 就绪后由
                 // PropertyChanged 回调补装。若此时装配空壳，视图 DataContext 会退化为继承父级，
@@ -284,6 +288,25 @@ public partial class MainWindow : Window
         if (vm.CurrentPage == AppNavPage.Capture && files.Count == 1)
         {
             await vm.LoadImageForEditingAsync(files[0]);
+            return;
+        }
+
+        // 0.6 如果当前在实用工具页面：完全转交给实用工具管线（图片转换/PDF转换/视频切分），绝不跳转到批量 OCR 或单图 OCR
+        if (vm.CurrentPage == AppNavPage.Tools)
+        {
+            var allFiles = new List<string>(files);
+            foreach (var dir in directories)
+            {
+                try
+                {
+                    allFiles.AddRange(Directory.GetFiles(dir, "*", SearchOption.AllDirectories));
+                }
+                catch { }
+            }
+            if (allFiles.Count > 0 && vm.ToolsVm != null)
+            {
+                vm.ToolsVm.HandleDroppedFiles(allFiles);
+            }
             return;
         }
 

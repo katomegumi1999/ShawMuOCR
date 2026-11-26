@@ -106,6 +106,18 @@ public sealed class PenElement : IImageElement
         }
     }
 
+    public void RestoreState(IImageElement state)
+    {
+        if (state is PenElement p)
+        {
+            Points.Clear();
+            Points.AddRange(p.Points);
+            Color = p.Color;
+            StrokeWidth = p.StrokeWidth;
+            Rotation = p.Rotation;
+        }
+    }
+
     public IImageElement Clone()
     {
         var clone = new PenElement

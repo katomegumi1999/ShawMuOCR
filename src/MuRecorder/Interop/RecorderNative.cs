@@ -19,6 +19,16 @@ internal static partial class RecorderNative
     [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
     internal static partial int recorder_start(RecorderSafeHandle handle);
 
+    /// <summary>暂停：时间轴冻结，编码器与文件保持打开。幂等。</summary>
+    [LibraryImport(Lib, EntryPoint = "recorder_pause")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int recorder_pause(RecorderSafeHandle handle);
+
+    /// <summary>继续：从冻结点续录，暂停时长不计入 PTS。幂等。</summary>
+    [LibraryImport(Lib, EntryPoint = "recorder_resume")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int recorder_resume(RecorderSafeHandle handle);
+
     /// <summary>幂等；阻塞到线程退出（可能几十到几百毫秒）。</summary>
     [LibraryImport(Lib, EntryPoint = "recorder_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
@@ -67,4 +77,48 @@ internal static partial class RecorderNative
         ulong endUs,
         uint fps,
         out ulong outDurationUs);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_create(ulong hwnd, out IntPtr handle);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_open", StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_open(IntPtr handle, string path);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_update_window")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_update_window(IntPtr handle);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_play")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_play(IntPtr handle);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_pause")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_pause(IntPtr handle);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_seek")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_seek(IntPtr handle, double timeSec);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_get_current_time")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_get_current_time(IntPtr handle, out double outTime);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_get_duration")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_get_duration(IntPtr handle, out double outDuration);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_is_paused")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_is_paused(IntPtr handle);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_is_ended")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int video_player_is_ended(IntPtr handle);
+
+    [LibraryImport(Lib, EntryPoint = "video_player_destroy")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial void video_player_destroy(IntPtr handle);
 }

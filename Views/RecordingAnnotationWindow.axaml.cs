@@ -48,6 +48,9 @@ public partial class RecordingAnnotationWindow : Window
     private static IntPtr s_overlayHwnd = IntPtr.Zero;
     private TextBox? _inlineTextBox;
     private Point _textInsertPoint;
+    // 文字框以鼠标点击点为中心展开；null = 按左上角定位
+    private Point? _textCenterAnchor;
+    private static readonly FontFamily s_textFontFamily = new("Microsoft YaHei, Segoe UI, sans-serif");
 
     public static bool IsOpen => s_sharedOverlay?.IsVisible == true;
     public static bool CurrentIsClickThrough => s_sharedOverlay?._isClickThrough ?? false;
@@ -103,7 +106,7 @@ public partial class RecordingAnnotationWindow : Window
 
         if (_inlineTextBox == null) return;
 
-        _textInsertPoint = pt;
+        _textCenterAnchor = pt;
         _inlineTextBox.Text = string.Empty;
 
         _inlineTextBox.FontSize = _currentFontSize;
@@ -114,9 +117,7 @@ public partial class RecordingAnnotationWindow : Window
         _inlineTextBox.Foreground = brush;
         _inlineTextBox.CaretBrush = brush;
 
-        Canvas.SetLeft(_inlineTextBox, pt.X);
-        Canvas.SetTop(_inlineTextBox, pt.Y);
-
+        // 先按内容算出尺寸，再以点击点为中心定位（框围绕光标向四周展开）
         AdjustInlineTextBoxSize();
         _inlineTextBox.IsVisible = true;
         _inlineTextBox.Focus();
@@ -126,18 +127,36 @@ public partial class RecordingAnnotationWindow : Window
     {
         if (_inlineTextBox == null || !_inlineTextBox.IsVisible) return;
 
-        string text = _inlineTextBox.Text?.TrimEnd() ?? string.Empty;
+        string text = (_inlineTextBox.Text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd();
+        Point? centerAnchor = _textCenterAnchor;
         _inlineTextBox.IsVisible = false;
+        _textCenterAnchor = null;
 
         if (!string.IsNullOrWhiteSpace(text))
         {
+            var startPoint = _textInsertPoint;
+            if (centerAnchor is Point anchor)
+            {
+                // 用与 DrawText 完全相同的字体度量，把整块文字围绕点击点居中
+                var fontWeight = _currentStrokeWidth <= 2.5 ? FontWeight.Normal : FontWeight.SemiBold;
+                var typeface = new Typeface(s_textFontFamily, FontStyle.Normal, fontWeight);
+                var probe = new FormattedText(
+                    text,
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    FlowDirection.LeftToRight,
+                    typeface,
+                    _inlineTextBox.FontSize,
+                    new SolidColorBrush(_currentColor));
+                startPoint = new Point(anchor.X - probe.Width / 2.0, anchor.Y - probe.Height / 2.0);
+            }
+
             var stroke = new ScreenAnnotationStroke
             {
                 Tool = ScreenAnnotationTool.Text,
                 Color = _currentColor,
                 StrokeWidth = _currentStrokeWidth,
-                StartPoint = _textInsertPoint,
-                EndPoint = _textInsertPoint,
+                StartPoint = startPoint,
+                EndPoint = startPoint,
                 Text = text,
                 FontSize = _inlineTextBox.FontSize
             };
@@ -149,7 +168,8 @@ public partial class RecordingAnnotationWindow : Window
     {
         if (_inlineTextBox == null) return;
         string text = _inlineTextBox.Text ?? string.Empty;
-        var lines = text.Split('\n');
+        // 统一 \r\n / \r 为 \n，避免行尾残留 \r 参与宽度估算
+        var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         double fontSize = _inlineTextBox.FontSize;
         double lineH = fontSize * 1.35;
 
@@ -169,6 +189,28 @@ public partial class RecordingAnnotationWindow : Window
 
         _inlineTextBox.Width = w;
         _inlineTextBox.Height = h;
+        ApplyInlineTextBoxPosition();
+    }
+
+    /// <summary>
+    /// 依据锚点定位内联文字框，并同步记录提交用的左上角坐标。
+    /// 居中锚定：内容增长时框始终围绕鼠标点击点向四周对称展开。
+    /// </summary>
+    private void ApplyInlineTextBoxPosition()
+    {
+        if (_inlineTextBox == null) return;
+
+        double left = _textInsertPoint.X;
+        double top = _textInsertPoint.Y;
+        if (_textCenterAnchor is Point center)
+        {
+            left = center.X - _inlineTextBox.Width / 2.0;
+            top = center.Y - _inlineTextBox.Height / 2.0;
+        }
+
+        Canvas.SetLeft(_inlineTextBox, left);
+        Canvas.SetTop(_inlineTextBox, top);
+        _textInsertPoint = new Point(left, top);
     }
 
     private void OnInlineTextBoxTextChanged(object? sender, TextChangedEventArgs e)

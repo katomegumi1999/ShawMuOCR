@@ -359,6 +359,39 @@
                         <CheckBox Content="截图复制气泡提醒（在屏幕底部弹出截图复制成功提示）"
                                   IsChecked="{Binding ShowCaptureImageNotification}" />
 
+                        <StackPanel Spacing="6" Margin="0,4,0,4">
+                            <TextBlock Text="截图标注呈现模式：" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <RadioButton Content="全屏原位模式 (Snipaste/微信风格)"
+                                             IsChecked="{Binding IsFullscreenInPlaceAnnotationMode}"
+                                             GroupName="ScreenshotAnnotationModeGroup"
+                                             ToolTip.Tip="截屏选区后，直接在桌面原位展开标注编辑，背景变暗遮罩，选区边沿跟随白底黑字悬浮工具栏，双击或 Enter 立即复制完成。" />
+                                <RadioButton Content="独立窗口模式 (自适应弹窗)"
+                                             IsChecked="{Binding IsStandaloneAnnotationMode}"
+                                             GroupName="ScreenshotAnnotationModeGroup"
+                                             ToolTip.Tip="截屏选区后，在独立弹出的截图标注窗口中编辑，支持窗口拖动缩放。" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6" Margin="0,2,0,4">
+                            <TextBlock Text="标注工具栏主题风格：" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <RadioButton Content="白底黑字风格 (极简亮色)"
+                                             IsChecked="{Binding IsToolbarThemeLight}"
+                                             GroupName="AnnotationToolbarThemeGroup"
+                                             ToolTip.Tip="工具栏及所有按钮均采用纯白背景、精致边框与深色图标，整体明朗清爽。" />
+                                <RadioButton Content="经典暗黑风格"
+                                             IsChecked="{Binding IsToolbarThemeDark}"
+                                             GroupName="AnnotationToolbarThemeGroup"
+                                             ToolTip.Tip="工具栏及所有按钮均采用深黑与深灰底色，高对比度低刺眼。" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <CheckBox Content="独立标注窗口在屏幕居中显示（关闭时跟随截图选区位置）"
+                                  IsChecked="{Binding CenterScreenshotAnnotationWindow}"
+                                  IsEnabled="{Binding IsStandaloneAnnotationMode}"
+                                  ToolTip.Tip="仅在独立窗口模式下生效。开启后编辑器弹窗始终在屏幕中央居中弹出；关闭后跟随截屏选区物理位置就近弹出。" />
+
                         <CheckBox Content="开机自启动"
                                   IsChecked="{Binding StartWithWindows}" />
                     </StackPanel>
@@ -832,6 +865,31 @@
                         <!-- 文字方向检测开关 -->
                         <CheckBox Content="开启文字方向角度检测（识别倒立文字；关闭可节省约 150MB 内存）"
                                   IsChecked="{Binding EnableAngleDetection}" />
+
+                        <Separator Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+
+                        <!-- 排版解析方案：手动选择，不做自动判定 -->
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="文字排版解析方案" FontWeight="Medium" />
+                                <TextBlock Text="{Binding SelectedTextLayoutModeDescription}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <ComboBox Grid.Column="1"
+                                      ItemsSource="{Binding AvailableTextLayoutModes}"
+                                      SelectedItem="{Binding SelectedTextLayoutOption}"
+                                      MinWidth="220"
+                                      VerticalAlignment="Center">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding Description}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
 
                         <Separator Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
 

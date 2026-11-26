@@ -106,14 +106,12 @@ public sealed class TransformElementCommand : IEditorCommand
 
     public void Execute()
     {
-        _element.Rotation = _after.Rotation;
-        _element.Resize(_after.BoundingBox);
+        _element.RestoreState(_after);
     }
 
     public void Undo()
     {
-        _element.Rotation = _before.Rotation;
-        _element.Resize(_before.BoundingBox);
+        _element.RestoreState(_before);
     }
 }
 

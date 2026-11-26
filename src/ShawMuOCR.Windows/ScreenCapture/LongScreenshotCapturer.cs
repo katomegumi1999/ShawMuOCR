@@ -12,12 +12,14 @@ namespace ShawMuOCR.Windows.ScreenCapture;
 /// <param name="Height">最终高度（像素）。</param>
 /// <param name="Status">面向用户的结束原因描述。</param>
 /// <param name="Truncated">是否因为达到高度上限而被截断（图是有效的，只是后面还有内容没进来）。</param>
+/// <param name="ReachedBottom">是否因为自动滚动检测到页面到底部而自动停止。</param>
 public sealed record LongScreenshotResult(
     SKBitmap? Image,
     int FrameCount,
     int Height,
     string Status,
-    bool Truncated = false)
+    bool Truncated = false,
+    bool ReachedBottom = false)
 {
     /// <summary>
     /// 面向用户的一句话结果。<paramref name="copied"/> 表示是否已成功写入剪贴板。
@@ -34,9 +36,17 @@ public sealed record LongScreenshotResult(
             ? $"✓ 长截图已复制到剪贴板（{FrameCount} 帧 / {Height} 像素高）"
             : $"✕ 长截图已生成但写入剪贴板失败（{Height} 像素高）";
 
-        return Truncated
-            ? $"{head} · ⚠️ 已达高度上限 {Height} 像素，后续内容未收入"
-            : head;
+        if (Truncated)
+        {
+            return $"{head} · ⚠️ 已达高度上限 {Height} 像素，后续内容未收入";
+        }
+
+        if (ReachedBottom)
+        {
+            return $"{head} · 已滚动至底部自动停止";
+        }
+
+        return head;
     }
 }
 
@@ -152,8 +162,8 @@ public sealed class LongScreenshotCapturer
                 while (!token.IsCancellationRequested && !_stopRequested)
                 {
                     User32.mouse_event(User32.MOUSEEVENTF_WHEEL, 0, 0, -User32.WHEEL_DELTA, UIntPtr.Zero);
-                    // 130ms 为向下滚动的平滑平衡步长：既保证平滑视觉，又留出足够的重绘与画面采样时间
-                    await Task.Delay(130, token).ConfigureAwait(false);
+                    // 260ms 滚动节奏：比原 130ms 更平缓稳健，给页面渲染、图片加载与帧采样留出更从容的时间
+                    await Task.Delay(260, token).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) { }
@@ -233,6 +243,7 @@ public sealed class LongScreenshotCapturer
             var frameClock = Stopwatch.StartNew();
             var lastMovement = TimeSpan.Zero;
             bool hasMovement = false;
+            bool reachedBottom = false;
             int consecutiveFailures = 0;
             int consecutiveAutoScrollStalls = 0;
             int frameIndex = 0;
@@ -309,6 +320,8 @@ public sealed class LongScreenshotCapturer
                                     // 自动滚动状态下连续 15 帧（约 1.5 秒）画面无变化，判定为页面已到底部，自动完成
                                     if (consecutiveAutoScrollStalls >= 15)
                                     {
+                                        reachedBottom = true;
+                                        onStatus?.Invoke("已滚动至底部自动停止");
                                         break;
                                     }
                                 }
@@ -373,9 +386,11 @@ public sealed class LongScreenshotCapturer
             SKBitmap image = stitcher.BuildResult();
             string status = stitcher.IsFull
                 ? $"已拼接 {stitcher.RenderedHeight} 像素（达到高度上限，后续内容未收入）"
-                : $"已拼接 {stitcher.RenderedHeight} 像素";
+                : (reachedBottom
+                    ? $"已拼接 {stitcher.RenderedHeight} 像素（已滚动至底部自动停止）"
+                    : $"已拼接 {stitcher.RenderedHeight} 像素");
 
-            return new LongScreenshotResult(image, stitcher.FrameCount, stitcher.RenderedHeight, status, stitcher.IsFull);
+            return new LongScreenshotResult(image, stitcher.FrameCount, stitcher.RenderedHeight, status, stitcher.IsFull, reachedBottom);
         }
         catch (Exception ex)
         {

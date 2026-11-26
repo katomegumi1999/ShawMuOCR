@@ -101,6 +101,8 @@ public partial class ImageDocumentPreviewControl : UserControl
     private Control? _previewControl;
     private readonly List<SKPoint> _activePoints = new();
     private Point _textInsertPoint;
+    // 文字框以鼠标点击点为中心展开；null = 按左上角定位
+    private Point? _textCenterAnchor;
 
     public ImageDocumentPreviewControl()
     {
@@ -831,27 +833,77 @@ public partial class ImageDocumentPreviewControl : UserControl
 
     private void ShowInlineTextBox(Point pt)
     {
-        Canvas.SetLeft(InlineTextBox, pt.X);
-        Canvas.SetTop(InlineTextBox, pt.Y);
+        _textCenterAnchor = pt;
+        InlineTextBox.FontSize = Math.Max(14f, _currentStrokeWidth * 5.5f);
         InlineTextBox.Text = string.Empty;
         InlineTextBox.IsVisible = true;
+
+        // 该输入框按内容自动测量尺寸（未设置 Width/Height），
+        // 先用最小尺寸围绕点击点居中，待布局完成后再按实际宽高校正
+        double left = pt.X - InlineTextBox.MinWidth / 2.0;
+        double top = pt.Y - InlineTextBox.MinHeight / 2.0;
+        Canvas.SetLeft(InlineTextBox, left);
+        Canvas.SetTop(InlineTextBox, top);
+        _textInsertPoint = new Point(left, top);
+
         InlineTextBox.Focus();
+        Avalonia.Threading.Dispatcher.UIThread.Post(
+            ApplyInlineTextBoxPosition,
+            Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// 按实际布局尺寸把内联文字框围绕鼠标点击点居中，并同步记录提交用的左上角坐标。
+    /// </summary>
+    private void ApplyInlineTextBoxPosition()
+    {
+        if (_textCenterAnchor is not Point center) return;
+
+        double w = InlineTextBox.Bounds.Width > 0 ? InlineTextBox.Bounds.Width : InlineTextBox.MinWidth;
+        double h = InlineTextBox.Bounds.Height > 0 ? InlineTextBox.Bounds.Height : InlineTextBox.MinHeight;
+
+        double left = center.X - w / 2.0;
+        double top = center.Y - h / 2.0;
+        Canvas.SetLeft(InlineTextBox, left);
+        Canvas.SetTop(InlineTextBox, top);
+        _textInsertPoint = new Point(left, top);
+    }
+
+    private void OnInlineTextBoxTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        // 文本变化后布局尚未完成，等一帧再按新尺寸重新居中
+        Avalonia.Threading.Dispatcher.UIThread.Post(
+            ApplyInlineTextBoxPosition,
+            Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     private void CommitInlineText()
     {
         if (!InlineTextBox.IsVisible || _doc == null) return;
 
-        string text = InlineTextBox.Text?.Trim() ?? string.Empty;
+        string text = (InlineTextBox.Text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+        Point? centerAnchor = _textCenterAnchor;
         InlineTextBox.IsVisible = false;
+        _textCenterAnchor = null;
 
         if (!string.IsNullOrEmpty(text))
         {
             float fontSize = Math.Max(14f, _currentStrokeWidth * 5.5f);
+
+            float x = (float)_textInsertPoint.X;
+            float y = (float)_textInsertPoint.Y;
+            if (centerAnchor is Point anchor)
+            {
+                // 文字块整体以鼠标点击点为中心，与输入框内的居中显示保持一致
+                var (textW, textH) = TextElement.MeasureTextBlock(text, fontSize, _currentStrokeWidth, isBold: true);
+                x = (float)(anchor.X - textW / 2.0);
+                y = (float)(anchor.Y - textH / 2.0);
+            }
+
             var textElem = new TextElement
             {
-                X = (float)_textInsertPoint.X,
-                Y = (float)_textInsertPoint.Y,
+                X = x,
+                Y = y,
                 Text = text,
                 Color = _currentColor,
                 FontSize = fontSize

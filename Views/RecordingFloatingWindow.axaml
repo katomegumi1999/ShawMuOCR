@@ -94,6 +94,18 @@
 
                 <!-- 中间操作按钮区 -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <!-- 录制中：暂停/继续切换 -->
+                    <Button Content="{Binding PauseResumeText}"
+                            Command="{Binding TogglePauseRecordingCommand}"
+                            Classes="subtle"
+                            Background="#40FFFFFF"
+                            Foreground="#FFFFFF"
+                            CornerRadius="14"
+                            Padding="10,4"
+                            FontSize="12"
+                            IsVisible="{Binding IsRecording}"
+                            ToolTip.Tip="暂停期间不录入画面与声音；继续后自动无缝衔接" />
+
                     <!-- 录制中：停止录制按钮 -->
                     <Button Content="⏹ 停止录制"
                             Command="{Binding StopRecordingCommand}"

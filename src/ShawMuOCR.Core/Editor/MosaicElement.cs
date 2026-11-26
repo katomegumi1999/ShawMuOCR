@@ -120,6 +120,22 @@ public sealed class MosaicElement : IImageElement
         }
     }
 
+    public void RestoreState(IImageElement state)
+    {
+        if (state is MosaicElement m)
+        {
+            Bounds = m.Bounds;
+            StrokeWidth = m.StrokeWidth;
+            Rotation = m.Rotation;
+            PatchLeft = m.PatchLeft;
+            PatchTop = m.PatchTop;
+            PixelatedPatch?.Dispose();
+            PixelatedPatch = m.PixelatedPatch?.Copy();
+            Points.Clear();
+            Points.AddRange(m.Points);
+        }
+    }
+
     public IImageElement Clone()
     {
         var clone = new MosaicElement

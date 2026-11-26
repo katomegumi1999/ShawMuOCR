@@ -11,5 +11,6 @@ public interface IImageElement
     bool HitTest(SKPoint point);
     void MoveBy(float dx, float dy);
     void Resize(SKRect newBounds);
+    void RestoreState(IImageElement state);
     IImageElement Clone();
 }

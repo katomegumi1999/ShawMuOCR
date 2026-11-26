@@ -48,6 +48,7 @@ public partial class MainViewModel : ViewModelBase
     public ThemeViewModel ThemeVm { get; }
     public LogViewModel LogVm { get; }
     public RecordingViewModel RecordingVm { get; }
+    public ToolsViewModel ToolsVm { get; }
     public IOcrCoordinator Coordinator => _coordinator;
     public IClipboardService ClipboardService => _clipboardService;
     public ISettingsService SettingsService => _settingsService;
@@ -70,6 +71,7 @@ public partial class MainViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsThemePage))]
     [NotifyPropertyChangedFor(nameof(IsLogPage))]
     [NotifyPropertyChangedFor(nameof(IsRecordingPage))]
+    [NotifyPropertyChangedFor(nameof(IsToolsPage))]
     [NotifyPropertyChangedFor(nameof(CurrentPageTitle))]
     [NotifyPropertyChangedFor(nameof(AppTitleText))]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
@@ -120,6 +122,7 @@ public partial class MainViewModel : ViewModelBase
     public bool IsThemePage => CurrentPage == AppNavPage.Theme;
     public bool IsLogPage => CurrentPage == AppNavPage.Log;
     public bool IsRecordingPage => CurrentPage == AppNavPage.Recording;
+    public bool IsToolsPage => CurrentPage == AppNavPage.Tools;
 
     public bool IsClipboardEnabled => _settingsService.Current.EnableClipboard;
     public bool IsLoggingEnabled => _settingsService.Current.EnableLogging;
@@ -131,6 +134,7 @@ public partial class MainViewModel : ViewModelBase
         AppNavPage.HttpApi => "HTTP 调用",
         AppNavPage.Capture => "截屏工具",
         AppNavPage.Translate => "文本翻译",
+        AppNavPage.Tools => "实用工具",
         AppNavPage.Clipboard => "小沐剪贴板",
         AppNavPage.Theme => "个性主题",
         AppNavPage.Settings => "系统设置",
@@ -343,6 +347,8 @@ public partial class MainViewModel : ViewModelBase
         Mark("翻译页");
         LogVm = new LogViewModel(logger, _settingsService);
         Mark("日志页");
+        ToolsVm = new ToolsViewModel(logger);
+        Mark("实用工具页");
         RecordingVm = recordingVm
                        ?? recordingVmFactory?.Invoke()
                        ?? new RecordingViewModel(
@@ -1039,6 +1045,9 @@ public partial class MainViewModel : ViewModelBase
 
     [RelayCommand]
     private void NavigateToRecording() => Navigate(AppNavPage.Recording);
+
+    [RelayCommand]
+    private void NavigateToTools() => Navigate(AppNavPage.Tools);
 
     public event Action? RequestOpenFilePicker;
 

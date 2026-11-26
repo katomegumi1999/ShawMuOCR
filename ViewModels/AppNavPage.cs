@@ -12,5 +12,6 @@ public enum AppNavPage
     HttpApi = 7,
     Theme = 8,
     Log = 9,
-    Recording = 10
+    Recording = 10,
+    Tools = 11
 }

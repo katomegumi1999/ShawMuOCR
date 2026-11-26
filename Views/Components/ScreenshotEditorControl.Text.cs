@@ -15,6 +15,8 @@ public partial class ScreenshotEditorControl
 {
     private Point _textInsertPoint;
     private TextElement? _editingTextElement;
+    // 新建文字框时锚定鼠标点击点作为框中心；null = 按左上角定位（重新编辑既有文字）
+    private Point? _textCenterAnchor;
 
     private void StartEditingTextElement(TextElement targetText)
     {
@@ -40,8 +42,11 @@ public partial class ScreenshotEditorControl
         ShowInlineTextBox(new Point(targetText.X * _displayScale - 4, targetText.Y * _displayScale - 3), targetText.Text);
     }
 
-    private void ShowInlineTextBox(Point pt, string initialText = "")
+    private void ShowInlineTextBox(Point pt, string initialText = "", bool centerOnCursor = false)
     {
+        // 先定锚点：新建时以鼠标点击点为中心展开；重新编辑既有文字时保持左上角锚定，避免框跳位
+        _textCenterAnchor = centerOnCursor ? pt : (Point?)null;
+
         InlineTextBox.Text = initialText;
 
         float fontSize = GetCurrentFontSize();
@@ -52,15 +57,11 @@ public partial class ScreenshotEditorControl
         InlineTextBox.Foreground = new SolidColorBrush(avaloniaColor);
         InlineTextBox.CaretBrush = new SolidColorBrush(avaloniaColor);
 
+        // 先按当前文本与字号算出尺寸，再据此定位（居中需要预知宽高）
         // 允许文本框定位超出图片边界，确保超出图片边界时仍可自然输入与显示
-        double left = pt.X;
-        double top = pt.Y;
-        _textInsertPoint = new Point(left, top);
-
-        Canvas.SetLeft(InlineTextBox, left);
-        Canvas.SetTop(InlineTextBox, top);
-
         AdjustInlineTextBoxSize();
+        ApplyInlineTextBoxPosition(pt);
+
         InlineTextBox.IsVisible = true;
 
         ReactivateWindowAndIme();
@@ -83,12 +84,38 @@ public partial class ScreenshotEditorControl
     private void OnInlineTextBoxTextChanged(object? sender, TextChangedEventArgs e)
     {
         AdjustInlineTextBoxSize();
+        ApplyInlineTextBoxPosition();
+    }
+
+    /// <summary>
+    /// 依据锚点定位内联文字框，并同步记录提交用的左上角坐标。
+    /// 居中锚定：内容增长时框始终围绕鼠标点击点向四周对称展开；
+    /// 非居中（重新编辑既有文字）：左上角保持在原位置不动。
+    /// </summary>
+    private void ApplyInlineTextBoxPosition(Point? leftTopFallback = null)
+    {
+        double left, top;
+        if (_textCenterAnchor is Point center)
+        {
+            left = center.X - InlineTextBox.Width / 2.0;
+            top = center.Y - InlineTextBox.Height / 2.0;
+        }
+        else
+        {
+            left = leftTopFallback?.X ?? _textInsertPoint.X;
+            top = leftTopFallback?.Y ?? _textInsertPoint.Y;
+        }
+
+        Canvas.SetLeft(InlineTextBox, left);
+        Canvas.SetTop(InlineTextBox, top);
+        _textInsertPoint = new Point(left, top);
     }
 
     private void AdjustInlineTextBoxSize()
     {
         string text = InlineTextBox.Text ?? string.Empty;
-        var lines = text.Split('\n');
+        // 统一 \r\n / \r 为 \n，避免行尾残留 \r 参与宽度估算
+        var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         double fontSize = InlineTextBox.FontSize;
         double lineH = fontSize * 1.35;
 
@@ -114,8 +141,10 @@ public partial class ScreenshotEditorControl
     {
         if (_doc == null || !InlineTextBox.IsVisible) return;
 
-        string text = InlineTextBox.Text?.Trim() ?? string.Empty;
+        string text = (InlineTextBox.Text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+        Point? centerAnchor = _textCenterAnchor;
         InlineTextBox.IsVisible = false;
+        _textCenterAnchor = null;
 
         // 如果是重新编辑既有文字要素
         if (_editingTextElement != null)
@@ -150,8 +179,24 @@ public partial class ScreenshotEditorControl
 
         if (!string.IsNullOrEmpty(text))
         {
-            float imgX = (float)(_textInsertPoint.X / _displayScale);
-            float imgY = (float)(_textInsertPoint.Y / _displayScale);
+            float fontSize = GetCurrentFontSize();
+            bool isBold = _currentStrokeWidth > 2.5f;
+
+            float imgX, imgY;
+            if (centerAnchor is Point anchor)
+            {
+                // 文字块整体以鼠标点击点为中心，与输入框内的居中显示保持一致
+                float anchorX = (float)(anchor.X / _displayScale);
+                float anchorY = (float)(anchor.Y / _displayScale);
+                var (textW, textH) = TextElement.MeasureTextBlock(text, fontSize, _currentStrokeWidth, isBold);
+                imgX = anchorX - textW / 2f;
+                imgY = anchorY - textH / 2f;
+            }
+            else
+            {
+                imgX = (float)(_textInsertPoint.X / _displayScale);
+                imgY = (float)(_textInsertPoint.Y / _displayScale);
+            }
 
             _doc.AddElement(new TextElement
             {
@@ -159,9 +204,9 @@ public partial class ScreenshotEditorControl
                 Y = imgY,
                 Text = text,
                 Color = _currentColor,
-                FontSize = GetCurrentFontSize(),
+                FontSize = fontSize,
                 StrokeWidth = _currentStrokeWidth,
-                IsBold = _currentStrokeWidth > 2.5f
+                IsBold = isBold
             });
 
             RefreshDisplay();

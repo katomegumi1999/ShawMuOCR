@@ -175,6 +175,12 @@ ShawMuOCR/
    「编码 → 封装」的确定性覆盖在 Rust `recorder::tests::pipeline_encodes_synthetic_frames_into_valid_mp4`
    （合成帧驱动真实 encode/mux 线程）；C# 侧 `RecordingServiceIntegrationTests` 的真实录制项做成双路径
    （有帧校验产物结构 / 无帧校验「失败并清理残留文件」）。
+4. **暂停/继续是原生时间轴冻结，不是分段录制**：`recorder_pause` / `recorder_resume` 只冻结
+   `TimelineClock`（视频 PTS、音频目标时间轴、`stats.elapsed_ms` 共用同一个时钟），编码器与文件
+   保持打开；暂停期间音频包被消费但不入队（暂停前的 pending 保留），恢复后 PTS 从冻结点续上。
+   最终仍产出一个**连续 MP4**，暂停时长天然被剔除，宿主**不需要**再做分段拼接。
+   C# 入口是 `RecordingService.PauseAsync/ResumeAsync`，页面与悬浮条共用 `TogglePauseRecordingCommand`。
+   守卫：Rust `TimelineClock` / 状态机单测 + C# `Record_PauseResume_FreezesStatsAndExcludesPauseFromFile`（Slow）。
 
 ---
 
@@ -191,7 +197,7 @@ Release AOT 实测（本机，含自定义背景图）：
 | 小沐剪贴板服务（sqlite + 局域网监听） | 100~200 ms | **必须**后台，`EnsureMuClipServiceInitialized()` 默认异步 |
 | 主题背景图「解码→模糊→JPEG 重编码」 | 50~90 ms | 结果按「路径+大小+mtime+模糊半径」落盘缓存，命中即跳过 |
 | 物理显卡枚举 | 20~80 ms | `SettingsViewModel.EnsureGpuDevicesLoaded()` 后台枚举后回填 |
-| 其余页面装配 + 截图编辑器预热 | 数百 ms | 首帧后逐页装配，页间让出一帧（`MainWindow.TryPreloadNextPage`） |
+| 其余页面装配 | 数百 ms | 首帧后逐页装配，页间让出一帧（`MainWindow.TryPreloadNextPage`）；标注窗口**不在启动期预热**，见 3.11.1 |
 
 落地后的关键约束，改动时不要破坏：
 
@@ -206,6 +212,49 @@ Release AOT 实测（本机，含自定义背景图）：
    `_muClipService` 非空 —— 剪贴板服务是启动后异步就绪的，回调里再触发 `EnsureMuClipServiceInitialized()`。
 4. 诊断入口：日志里的 `[启动] ... +N ms` 里程碑（基础服务 / ViewModel / 窗口对象 / 主窗口呈现 /
    后台预热全部完成）就是量化依据。改启动路径后请贴这组数字做前后对比，不要凭感觉。
+
+#### 3.11.1 截图标注窗口的遮罩期预热（不常驻）
+
+「第一次截图后要等一会儿才出工具栏」的根因：Avalonia 在 `new Window()` 阶段不建 HWND、不分配渲染表面，
+首次 `Show()` 才一次性付掉「平台窗口 + 表面 + 控件树首次布局/排版」。因此**预热必须真的 `Show()`**，
+只构造不呈现等于没预热。
+
+**为什么只在遮罩期预热、绝不常驻**：透明 + 离屏并不等于「不存在」。一个 `IsVisible=true` 的隐形窗口
+仍在 z 序与任务栏里有实体，会参与焦点切换，实测现象就是「前台焦点莫名被占着 / 任务栏多了个空项」。
+所以实例的生命周期严格等于一次截图：遮罩期隐形 Show → 松手交付 → 用户关闭即真 `Close()`。
+
+落地约束：
+
+- 唯一入口 `OcrCoordinator.PrewarmAnnotationEditor(scene, virtualBounds)`（协调器知道当前标注模式与虚拟桌面边界），
+  内部落到 `ScreenshotEditorWindow.Prewarm`。**整个进程只预热一次**（`_annotationEditorWarmed` 一次性闸门）：
+  建窗口那一下焐热的是 Skia 字形缓存、渲染管线与 IL，之后同样板窗口只剩几十毫秒，重复预热纯属白占 UI 线程。
+  **启动路径（含静默启动）一律不预热**，只在截屏遮罩期调用；同一时刻最多一个待命实例。
+- 预热必须排在 `SelectRegionExAsync` **之后**：原生遮罩跑在自己的 STA 消息循环 + GDI 自绘线程上，
+  框选期间 UI 线程空闲；排在之前会把遮罩的出现时间一起推迟。
+- 停放态（`ApplyParkGeometry`）四件套缺一不可：`ShowActivated=false`（`SW_SHOWNOACTIVATE`，不抢焦点）、
+  `Opacity=0`、`Position=(-32000,-32000)`、`ShowInTaskbar=false`。待命期 `IsVisible` 仍是 `true`，
+  所以 `QuickSaveHelper.ResolveTopLevel()` 一类「挑一个可见窗口当宿主」的逻辑必须额外过滤 `Opacity > 0.01`。
+- **取消框选、流程异常都必须 `ScreenshotEditorWindow.CancelPrewarm()`** 真关闭待命实例，否则留下的就是
+  上面那种看不见、却占着任务栏与焦点的窗口。交付路径不需要额外处理：用户关编辑器就是真 `Close()`。
+- `ShowInTaskbar` 在 Avalonia 12 只有创建期语义（无属性变更回调），待命期是工具窗，交付时要改任务栏归属
+  只能直接动 `GWL_EXSTYLE` 的 `WS_EX_TOOLWINDOW`/`WS_EX_APPWINDOW` + `SetWindowPos(SWP_FRAMECHANGED)`，
+  见 `SetTaskbarPresence`（与 `RecordingAnnotationWindow.ApplyWindowStyles` 同一套路）。已可见的窗口改样式后
+  按钮未必补上，交付时靠一次 `Hide()/Show()` 刷新——此刻仍是透明离屏态，用户看不见。
+- **原位模式的遮罩交接必须连等 3 帧**（`ScheduleHeldOverlayRelease`）：被交付的窗口如果来自遮罩期预热，
+  它从一开始就在渲染，帧回调会在「新尺寸 + 解除透明」真正合成出来之前就连着触发，两帧判断会提前销毁原生遮罩，
+  露出未遮罩的桌面后再等标注遮罩画出来——就是用户看到的「遮罩闪两次」。原生遮罩显示的是同一张冻结画面，
+  多留一帧不可见、抢跑一帧才可见，所以判定一律偏晚。
+- `SetTaskbarPresence` 必须**先比对 `GWL_EXSTYLE` 再决定要不要写**：无条件的 `SetWindowLongPtr` +
+  `SWP_FRAMECHANGED` 会让一个已经可见的窗口重算非客户区并整屏重画，在位模式下本身就是一次可见闪动。
+- 预热按 `ScreenshotAnnotationMode`（0=弹窗 / 1=原位）分形态：原位模式的 `SetupInPlaceLayout` 会把画布与底栏
+  重挂到 `InPlaceCanvas`，没有可逆操作，所以**模式变了就重建**，不要试图原地换形。
+- 关闭一律真关闭：控件 `RequestClose` 直连 `Window.Close()`，`OnClosed` 里的 `DisposeResources()` 会连显示用
+  `WriteableBitmap` 一起释放。**不要再加回收/复用常驻逻辑**（否决理由见上）。
+- `AcquirePrewarmed` 交付前会校验实例仍在 `desktop.Windows` 里，`OnClosed` 负责摘掉 `s_warmInstance`；
+  用户松手太快、预热还没好时返回 `null`，自动回退到「新建窗口 + Show」老路径，这条兜底不许删。
+- 量化：日志 `[遮罩期预热] 截图标注窗口预热完成，首帧合计 N ms`、`[截图标注] 命中遮罩期预热实例`、
+  `[截图标注] 复用预热窗口装配 N ms，激活 N ms`。守卫测试：
+  `ScreenshotEditorWindow_PrewarmShowsInvisiblyAndNeverStaysResident`。
 
 ---
 

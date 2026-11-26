@@ -93,6 +93,45 @@ public partial class ScreenshotEditorControl
     private void OnCanvasPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (_doc == null) return;
+        // 重新框选期间不拦截，让事件冒泡到遮罩完成换取区
+        if (_isInPlaceMode && _isInPlaceReselecting) return;
+        if (_isInPlaceMode)
+        {
+            var inPlaceProps = e.GetCurrentPoint(DrawingOverlayCanvas).Properties;
+            if (e.ClickCount >= 2 || inPlaceProps.IsRightButtonPressed)
+            {
+                if (inPlaceProps.IsRightButtonPressed)
+                {
+                    var now = DateTime.UtcNow;
+                    var winPt = e.GetPosition(this);
+                    if ((now - _lastRightClickTime).TotalMilliseconds <= 400 &&
+                        Math.Abs(winPt.X - _lastRightClickPos.X) < 10 &&
+                        Math.Abs(winPt.Y - _lastRightClickPos.Y) < 10)
+                    {
+                        RequestClose?.Invoke(this, EventArgs.Empty);
+                        return;
+                    }
+                    _lastRightClickTime = now;
+                    _lastRightClickPos = winPt;
+                }
+                else
+                {
+                    RequestClose?.Invoke(this, EventArgs.Empty);
+                    return;
+                }
+            }
+
+            var inPlacePt = e.GetPosition(InPlaceCanvas);
+            var hit = HitTestInPlaceHandles(inPlacePt);
+            if (hit != InPlaceHitPart.None)
+            {
+                if (hit != InPlaceHitPart.Inside || _currentTool == EditorTool.Select)
+                {
+                    OnInPlaceCanvasPointerPressed(InPlaceCanvas, e);
+                    return;
+                }
+            }
+        }
         e.Handled = true;
         var pt = e.GetPosition(DrawingOverlayCanvas);
         var props = e.GetCurrentPoint(DrawingOverlayCanvas).Properties;
@@ -138,8 +177,7 @@ public partial class ScreenshotEditorControl
                 }
 
                 _editingTextElement = null;
-                _textInsertPoint = pt;
-                ShowInlineTextBox(pt);
+                ShowInlineTextBox(pt, centerOnCursor: true);
             }
             return;
         }
@@ -270,8 +308,7 @@ public partial class ScreenshotEditorControl
             }
 
             _editingTextElement = null;
-            _textInsertPoint = pt;
-            ShowInlineTextBox(pt);
+            ShowInlineTextBox(pt, centerOnCursor: true);
             return;
         }
 
@@ -363,7 +400,28 @@ public partial class ScreenshotEditorControl
     private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
     {
         if (_doc == null) return;
+        // 重新框选期间不拦截，让事件冒泡到遮罩完成换取区
+        if (_isInPlaceMode && _isInPlaceReselecting) return;
         e.Handled = true;
+
+        if (_isInPlaceMode)
+        {
+            if (_inPlaceDraggingPart != InPlaceHitPart.None)
+            {
+                OnInPlaceCanvasPointerMoved(InPlaceCanvas, e);
+                return;
+            }
+            var inPlacePt = e.GetPosition(InPlaceCanvas);
+            var hit = HitTestInPlaceHandles(inPlacePt);
+            if (hit != InPlaceHitPart.None)
+            {
+                if (hit != InPlaceHitPart.Inside || _currentTool == EditorTool.Select)
+                {
+                    UpdateInPlaceCursor(hit);
+                    return;
+                }
+            }
+        }
 
         if (_isPanning)
         {
@@ -713,6 +771,13 @@ public partial class ScreenshotEditorControl
     private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (_doc == null) return;
+        // 重新框选期间不拦截，让事件冒泡到遮罩完成换取区
+        if (_isInPlaceMode && _isInPlaceReselecting) return;
+        if (_isInPlaceMode && _inPlaceDraggingPart != InPlaceHitPart.None)
+        {
+            OnInPlaceCanvasPointerReleased(InPlaceCanvas, e);
+            return;
+        }
         e.Handled = true;
         e.Pointer.Capture(null);
 

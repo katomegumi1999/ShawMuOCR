@@ -70,13 +70,13 @@ public partial class LongScreenshotFloatingWindow : Window
         {
             AutoScrollButton.Content = "⏹ 停止";
             AutoScrollButton.Background = SolidColorBrush.Parse("#D83B01");
-            ToolTip.SetTip(AutoScrollButton, "停止自动滚动并完成长截屏");
+            ToolTip.SetTip(AutoScrollButton, "停止自动滚动并完成长截屏（滚动至底部时会自动停止）");
         }
         else
         {
             AutoScrollButton.Content = "⚡ 自动滚动";
             AutoScrollButton.Background = SolidColorBrush.Parse("#2BFFFFFF");
-            ToolTip.SetTip(AutoScrollButton, "让软件自动平滑向下滚动页面进行长截图");
+            ToolTip.SetTip(AutoScrollButton, "让软件自动向下滚动页面进行长截图（滚动至底部自动停止）");
         }
     }
 

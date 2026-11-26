@@ -51,12 +51,57 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Border Name="WindowBorder"
-            Background="#181818"
-            BorderBrush="#383838"
-            BorderThickness="1"
-            Padding="0">
-        <Grid RowDefinitions="Auto,*,Auto">
+    <Panel Name="EditorRootPanel">
+        <!-- 全屏原位模式容器 (IsInPlaceMode = true 时激活) -->
+        <Canvas Name="InPlaceCanvas"
+                IsVisible="False"
+                Background="Transparent"
+                PointerPressed="OnInPlaceCanvasPointerPressed"
+                PointerMoved="OnInPlaceCanvasPointerMoved"
+                PointerReleased="OnInPlaceCanvasPointerReleased">
+            <!-- 底层全屏桌面快照大图 (1:1 物理全屏真实桌面快照，绝非死黑) -->
+            <Image Name="InPlaceFullScreenshotImage"
+                   Stretch="Fill"
+                   IsHitTestVisible="False" />
+
+            <!-- 优雅半透明灰色遮罩，带 EvenOdd 镂空选区（暗度与原生框选遮罩一致，交接时亮度不跳变） -->
+            <Path Name="InPlaceMaskPath"
+                  Fill="#87000000" />
+
+            <!-- 选区边框：加粗亮蓝，保证在白色/彩色桌面背景上都醒目 -->
+            <Border Name="InPlaceSelectionBorder"
+                    BorderBrush="#00A8FF"
+                    BorderThickness="2"
+                    IsHitTestVisible="False" />
+
+            <!-- 8 个自由拉伸裁切控制点 (4角 + 4边中点) -->
+            <Canvas Name="InPlaceHandlesCanvas" IsHitTestVisible="False">
+                <Border Name="HandleNW" Classes="InPlaceHandle" />
+                <Border Name="HandleN"  Classes="InPlaceHandle" />
+                <Border Name="HandleNE" Classes="InPlaceHandle" />
+                <Border Name="HandleE"  Classes="InPlaceHandle" />
+                <Border Name="HandleSE" Classes="InPlaceHandle" />
+                <Border Name="HandleS"  Classes="InPlaceHandle" />
+                <Border Name="HandleSW" Classes="InPlaceHandle" />
+                <Border Name="HandleW"  Classes="InPlaceHandle" />
+            </Canvas>
+
+            <!-- 选区左上角尺寸标签角标 -->
+            <Border Name="InPlaceDimensionBadge"
+                    Background="#D9000000"
+                    CornerRadius="3"
+                    Padding="6,2"
+                    IsHitTestVisible="False">
+                <TextBlock Name="InPlaceDimensionText" Foreground="#FFFFFF" FontSize="11" />
+            </Border>
+        </Canvas>
+
+        <Border Name="WindowBorder"
+                Background="#181818"
+                BorderBrush="#383838"
+                BorderThickness="1"
+                Padding="0">
+            <Grid Name="StandardLayoutGrid" RowDefinitions="Auto,*,Auto">
             <!-- 顶栏微小拖拽把手与标题 -->
             <Border Name="TopBarBorder"
                     Grid.Row="0"
@@ -208,6 +253,8 @@
                                  IsVisible="False"
                                  AcceptsReturn="True"
                                  TextWrapping="NoWrap"
+                                 TextAlignment="Center"
+                                 VerticalContentAlignment="Center"
                                  Background="#35000000"
                                  BorderBrush="#CC40A9FF"
                                  BorderThickness="1"
@@ -244,16 +291,22 @@
                         <!-- 撤销 -->
                         <Button Name="UndoBtn"
                                 Classes="ToolBtn"
-                                Content="↶"
-                                FontFamily="Segoe UI Symbol, Segoe UI Emoji, Microsoft YaHei, sans-serif"
                                 ToolTip.Tip="撤销 (Ctrl+Z)"
-                                Click="OnUndoClick" />
+                                Click="OnUndoClick">
+                            <Viewbox Width="15" Height="15" Stretch="Uniform">
+                                <Canvas Width="16" Height="16">
+                                    <Path Data="M 6.5,4 L 3,7.5 L 6.5,11 M 3.5,7.5 H 10.5 C 12.5,7.5 13.5,9 13.5,11.5 C 13.5,13.5 12,14.5 10.5,14.5"
+                                          Stroke="{Binding $parent[Button].Foreground}"
+                                          StrokeThickness="1.8"
+                                          StrokeLineCap="Round"
+                                          StrokeJoin="Round" />
+                                </Canvas>
+                            </Viewbox>
+                        </Button>
 
                         <!-- 还原 / 一键清空所有元素按钮 (带确认提示 Flyout) -->
                         <Button Name="ResetAllBtn"
                                 Classes="ToolBtn"
-                                Content="↺"
-                                FontFamily="Segoe UI Symbol, Segoe UI Emoji, Microsoft YaHei, sans-serif"
                                 ToolTip.Tip="还原 / 清空所有标注">
                             <Button.Flyout>
                                 <Flyout Placement="Top">
@@ -268,7 +321,17 @@
                                     </Border>
                                 </Flyout>
                             </Button.Flyout>
+                            <Viewbox Width="15" Height="15" Stretch="Uniform">
+                                <Canvas Width="16" Height="16">
+                                    <Path Data="M 3,3.5 V 7.5 H 7 M 3.5,7.5 C 4.8,4.5 7.8,3 11,3.8 C 14,4.6 15.5,7.5 14.8,10.5 C 14.2,13.2 11.8,15 9,15 C 6.5,15 4.5,13.8 3.6,11.8"
+                                          Stroke="{Binding $parent[Button].Foreground}"
+                                          StrokeThickness="1.8"
+                                          StrokeLineCap="Round"
+                                          StrokeJoin="Round" />
+                                </Canvas>
+                            </Viewbox>
                         </Button>
+
 
                         <Separator Classes="ToolSep" />
 
@@ -280,24 +343,58 @@
                                       Click="OnToolToggleClick" />
                         <ToggleButton Name="ToolLineBtn"
                                       Classes="ToolToggle"
-                                      Content="╱"
                                       ToolTip.Tip="直线标注 (L)"
-                                      Click="OnToolToggleClick" />
+                                      Click="OnToolToggleClick">
+                            <Viewbox Width="15" Height="15" Stretch="Uniform">
+                                <Canvas Width="16" Height="16">
+                                    <Path Data="M 3,13 L 13,3"
+                                          Stroke="{Binding $parent[ToggleButton].Foreground}"
+                                          StrokeThickness="2.0"
+                                          StrokeLineCap="Round" />
+                                </Canvas>
+                            </Viewbox>
+                        </ToggleButton>
                         <ToggleButton Name="ToolArrowBtn"
                                       Classes="ToolToggle"
-                                      Content="→"
                                       ToolTip.Tip="箭头标注 (A)"
-                                      Click="OnToolToggleClick" />
+                                      Click="OnToolToggleClick">
+                            <Viewbox Width="15" Height="15" Stretch="Uniform">
+                                <Canvas Width="16" Height="16">
+                                    <Path Data="M 2.5,8 H 13.5 M 9.5,4 L 13.5,8 L 9.5,12"
+                                          Stroke="{Binding $parent[ToggleButton].Foreground}"
+                                          StrokeThickness="1.8"
+                                          StrokeLineCap="Round"
+                                          StrokeJoin="Round" />
+                                </Canvas>
+                            </Viewbox>
+                        </ToggleButton>
                         <ToggleButton Name="ToolRectBtn"
                                       Classes="ToolToggle"
-                                      Content="□"
                                       ToolTip.Tip="矩形框选 (R) - 按住 Shift 绘制正方形"
-                                      Click="OnToolToggleClick" />
+                                      Click="OnToolToggleClick">
+                            <Viewbox Width="15" Height="15" Stretch="Uniform">
+                                <Canvas Width="16" Height="16">
+                                    <Rectangle Canvas.Left="2" Canvas.Top="3" Width="12" Height="10"
+                                               Stroke="{Binding $parent[ToggleButton].Foreground}"
+                                               StrokeThickness="1.8"
+                                               RadiusX="1" RadiusY="1"
+                                               Fill="Transparent" />
+                                </Canvas>
+                            </Viewbox>
+                        </ToggleButton>
                         <ToggleButton Name="ToolEllipseBtn"
                                       Classes="ToolToggle"
-                                      Content="○"
                                       ToolTip.Tip="圆形/椭圆 (O) - 按住 Shift 绘制正圆"
-                                      Click="OnToolToggleClick" />
+                                      Click="OnToolToggleClick">
+                            <Viewbox Width="15" Height="15" Stretch="Uniform">
+                                <Canvas Width="16" Height="16">
+                                    <Ellipse Canvas.Left="2" Canvas.Top="2" Width="12" Height="12"
+                                             Stroke="{Binding $parent[ToggleButton].Foreground}"
+                                             StrokeThickness="1.8"
+                                             Fill="Transparent" />
+                                </Canvas>
+                            </Viewbox>
+                        </ToggleButton>
                         <ToggleButton Name="ToolPenBtn"
                                       Classes="ToolToggle"
                                       Content="✏"
@@ -504,7 +601,7 @@
                                 Click="OnSaveClick" />
 
                         <Button Name="CopyBtn"
-                                Classes="ActionBtn PrimaryActionBtn"
+                                Classes="ActionBtn"
                                 Content="复制"
                                 ToolTip.Tip="复制带标注图片至剪贴板 (Ctrl+C)"
                                 Click="OnCopyClick" />
@@ -520,7 +617,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <!-- 粗细调节 (预设圆点 + 延长横轴滑动条 130px) -->
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="粗细" FontSize="11" Foreground="#AAAAAA" VerticalAlignment="Center" Margin="0,0,2,0" />
+                            <TextBlock Classes="ToolbarLabel" Text="粗细" FontSize="11" VerticalAlignment="Center" Margin="0,0,2,0" />
                             <RadioButton Name="StrokeThinBtn" Classes="StrokeRadio" GroupName="StrokeGroup" ToolTip.Tip="细 (2px)" Click="OnStrokeRadioClick" Tag="2">
                                 <Border Width="3" Height="3" CornerRadius="1.5" Background="#888888" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </RadioButton>
@@ -556,7 +653,6 @@
                             <TextBlock Name="StrokeValueLabel"
                                        Text="4px"
                                        FontSize="11"
-                                       Foreground="#DDDDDD"
                                        VerticalAlignment="Center"
                                        Width="28" />
                         </StackPanel>
@@ -565,7 +661,7 @@
 
                         <!-- 调色板: 黑色、白色、红色、绿色、蓝色、黄色 + 彩色调色盘 -->
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="颜色" FontSize="11" Foreground="#AAAAAA" VerticalAlignment="Center" Margin="0,0,2,0" />
+                            <TextBlock Classes="ToolbarLabel" Text="颜色" FontSize="11" VerticalAlignment="Center" Margin="0,0,2,0" />
                             <RadioButton Name="ColorBlackBtn" Classes="ColorRadio" Background="#000000" GroupName="ColorGroup" ToolTip.Tip="黑色" Click="OnColorPresetClick" Tag="#000000" />
                             <RadioButton Name="ColorWhiteBtn" Classes="ColorRadio" Background="#FFFFFF" GroupName="ColorGroup" ToolTip.Tip="白色" Click="OnColorPresetClick" Tag="#FFFFFF" />
                             <RadioButton Name="ColorRedBtn" Classes="ColorRadio" Background="#E53935" GroupName="ColorGroup" IsChecked="True" ToolTip.Tip="红色" Click="OnColorPresetClick" Tag="#E53935" />
@@ -632,9 +728,8 @@
 
                         <!-- 文字大小输入框 (默认字号 40，留空时使用默认 40) -->
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="字号" FontSize="11" Foreground="#AAAAAA" VerticalAlignment="Center" />
+                            <TextBlock Classes="ToolbarLabel" Text="字号" FontSize="11" VerticalAlignment="Center" />
                             <TextBox Name="FontSizeTextBox"
-                                     Classes="DarkInput"
                                      Width="74"
                                      MinHeight="0"
                                      Height="22"
@@ -658,6 +753,7 @@
             </Border>
         </Grid>
     </Border>
+    </Panel>
 
     <UserControl.Styles>
         <!-- 弹窗容器统一暗色实心无穿透样式，不受全局个性主题半透明影响 -->
@@ -719,20 +815,30 @@
             <Setter Property="Foreground" Value="#999999" />
         </Style>
 
-        <!-- 默认 (40) 字号输入框 PlaceholderText 纯白显眼样式 -->
+        <!-- 默认 (40) 字号输入框：自带深色配色（不复用 DarkInput），
+             亮色主题只在这套样式之后覆盖，不会出现“只改了 TextBox.Background、模板边框仍旧深色”的问题 -->
         <Style Selector="TextBox#FontSizeTextBox">
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="Height" Value="22" />
             <Setter Property="Padding" Value="4,2" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="#242424" />
+            <Setter Property="BorderBrush" Value="#444444" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="CaretBrush" Value="#FFFFFF" />
         </Style>
-        <Style Selector="TextBox#FontSizeTextBox /template/ TextBlock#PART_Watermark">
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Opacity" Value="1.0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+        <Style Selector="TextBox#FontSizeTextBox /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#242424" />
+            <Setter Property="BorderBrush" Value="#444444" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
-        <Style Selector="TextBox#FontSizeTextBox /template/ TextBlock#PART_PlaceholderText">
+        <Style Selector="TextBox#FontSizeTextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#242424" />
+            <Setter Property="BorderBrush" Value="#0078D4" />
+        </Style>
+        <!-- Avalonia 12 TextBox 模板中的占位符名为 PART_Placeholder（旧版 PART_Watermark / PART_PlaceholderText 已不存在） -->
+        <Style Selector="TextBox#FontSizeTextBox /template/ TextBlock#PART_Placeholder">
             <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="Opacity" Value="1.0" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -756,6 +862,25 @@
             <Setter Property="BorderThickness" Value="1.5" />
         </Style>
 
+        <!-- 工具栏文字标签基准配色 (亮色风格下由 LightMode 样式覆盖) -->
+        <Style Selector="TextBlock.ToolbarLabel">
+            <Setter Property="Foreground" Value="#AAAAAA" />
+        </Style>
+        <Style Selector="TextBlock#StrokeValueLabel">
+            <Setter Property="Foreground" Value="#DDDDDD" />
+        </Style>
+
+        <!-- 原位模式 8 个拉伸把手：白底 + 亮蓝描边，任何桌面背景上都清晰可辨 -->
+        <Style Selector="Border.InPlaceHandle">
+            <Setter Property="Width" Value="9" />
+            <Setter Property="Height" Value="9" />
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#00A8FF" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="CornerRadius" Value="1.5" />
+            <Setter Property="BoxShadow" Value="0 0 2 0 #59000000" />
+        </Style>
+
         <Style Selector="Separator.ToolSep">
             <Setter Property="Width" Value="1" />
             <Setter Property="Height" Value="16" />
@@ -775,9 +900,24 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Border"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            BorderBrush="{TemplateBinding BorderBrush}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.ToolBtn:hover /template/ Border#Border">
+            <Setter Property="Background" Value="#3A3A3A" />
         </Style>
         <Style Selector="Button.ToolBtn:hover">
-            <Setter Property="Background" Value="#3A3A3A" />
             <Setter Property="Foreground" Value="White" />
         </Style>
         <Style Selector="Button.ToolBtn:disabled">
@@ -924,9 +1064,25 @@
             <Setter Property="Padding" Value="8,0" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Border"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            BorderBrush="{TemplateBinding BorderBrush}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.ActionBtn:hover /template/ Border#Border">
+            <Setter Property="Background" Value="#383838" />
         </Style>
         <Style Selector="Button.ActionBtn:hover">
-            <Setter Property="Background" Value="#383838" />
             <Setter Property="Foreground" Value="White" />
         </Style>
 
@@ -1004,6 +1160,133 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="CornerRadius" Value="8" />
+        </Style>
+
+        <!-- ======================================================== -->
+        <!-- 亮色风格 (LightMode) 样式体系：柔和浅灰基调                    -->
+        <!-- 不使用纯白，避免大面积刺眼；工具栏/按钮/输入框统一浅灰        -->
+        <!-- 适用于全屏原位模式与截屏工具页面内嵌工作台                -->
+        <!-- ======================================================== -->
+        <Style Selector=":is(UserControl).LightMode Border#BottomToolbarBorder">
+            <Setter Property="Background" Value="#F2F4F7" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+            <Setter Property="BoxShadow" Value="0 8 30 0 #35000000" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.ToolBtn">
+            <Setter Property="Background" Value="#F8F9FB" />
+            <Setter Property="Foreground" Value="#1E293B" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.ToolBtn /template/ Border#Border">
+            <Setter Property="Background" Value="#F8F9FB" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.ToolBtn:hover /template/ Border#Border">
+            <Setter Property="Background" Value="#E9EDF2" />
+            <Setter Property="BorderBrush" Value="#AEB6BF" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.ToolBtn:hover">
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode ToggleButton.ToolToggle">
+            <Setter Property="Background" Value="#F8F9FB" />
+            <Setter Property="Foreground" Value="#1E293B" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode ToggleButton.ToolToggle /template/ Border#Border">
+            <Setter Property="Background" Value="#F8F9FB" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode ToggleButton.ToolToggle:hover /template/ Border#Border">
+            <Setter Property="Background" Value="#E9EDF2" />
+            <Setter Property="BorderBrush" Value="#AEB6BF" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode ToggleButton.ToolToggle:hover">
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode ToggleButton.ToolToggle:checked /template/ Border#Border">
+            <Setter Property="Background" Value="#0078D4" />
+            <Setter Property="BorderBrush" Value="#0078D4" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode ToggleButton.ToolToggle:checked">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Separator.ToolSep">
+            <Setter Property="Background" Value="#D7DCE2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.ActionBtn">
+            <Setter Property="Background" Value="#F8F9FB" />
+            <Setter Property="Foreground" Value="#1E293B" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.ActionBtn /template/ Border#Border">
+            <Setter Property="Background" Value="#F8F9FB" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.ActionBtn:hover /template/ Border#Border">
+            <Setter Property="Background" Value="#E9EDF2" />
+            <Setter Property="BorderBrush" Value="#AEB6BF" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.ActionBtn:hover">
+            <Setter Property="Foreground" Value="#0F172A" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.PrimaryActionBtn">
+            <Setter Property="Background" Value="#0078D4" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode Button.PrimaryActionBtn:hover">
+            <Setter Property="Background" Value="#106EBE" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode TextBlock.ToolbarLabel">
+            <Setter Property="Foreground" Value="#475569" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode TextBlock#StrokeValueLabel">
+            <Setter Property="Foreground" Value="#1E293B" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode RadioButton.StrokeRadio /template/ Border#StrokeBox">
+            <Setter Property="Background" Value="#F8F9FB" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode RadioButton.StrokeRadio:hover /template/ Border#StrokeBox">
+            <Setter Property="Background" Value="#E9EDF2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode RadioButton.StrokeRadio:checked /template/ Border#StrokeBox">
+            <Setter Property="Background" Value="#0078D4" />
+            <Setter Property="BorderBrush" Value="#0078D4" />
+        </Style>
+        <!-- 字号输入框：TextBox 的模板边框通过 TemplateBinding 跟随 Background，
+             必须同时覆盖模板子元素 Border#PART_BorderElement，否则只改控件背景无法生效 -->
+        <Style Selector=":is(UserControl).LightMode TextBox#FontSizeTextBox">
+            <Setter Property="Background" Value="#F8F9FB" />
+            <Setter Property="Foreground" Value="#1E293B" />
+            <Setter Property="CaretBrush" Value="#1E293B" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode TextBox#FontSizeTextBox /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#F8F9FB" />
+            <Setter Property="BorderBrush" Value="#D7DCE2" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode TextBox#FontSizeTextBox:pointerover">
+            <Setter Property="Foreground" Value="#1E293B" />
+            <Setter Property="CaretBrush" Value="#1E293B" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode TextBox#FontSizeTextBox:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#E9EDF2" />
+            <Setter Property="BorderBrush" Value="#AEB6BF" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode TextBox#FontSizeTextBox:focus">
+            <Setter Property="Foreground" Value="#1E293B" />
+            <Setter Property="CaretBrush" Value="#1E293B" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode TextBox#FontSizeTextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="#EEF1F5" />
+            <Setter Property="BorderBrush" Value="#0078D4" />
+        </Style>
+        <Style Selector=":is(UserControl).LightMode TextBox#FontSizeTextBox /template/ TextBlock#PART_Placeholder">
+            <Setter Property="Foreground" Value="#5B6775" />
+            <Setter Property="Opacity" Value="1.0" />
         </Style>
     </UserControl.Styles>
 </UserControl>

@@ -183,6 +183,8 @@
                              IsVisible="False"
                              AcceptsReturn="True"
                              TextWrapping="NoWrap"
+                             TextAlignment="Center"
+                             VerticalContentAlignment="Center"
                              Background="#CC000000"
                              Foreground="#FFFFFF"
                              BorderBrush="#CC40A9FF"
@@ -193,7 +195,8 @@
                              MinHeight="26"
                              ZIndex="999"
                              LostFocus="OnInlineTextBoxLostFocus"
-                             KeyDown="OnInlineTextBoxKeyDown" />
+                             KeyDown="OnInlineTextBoxKeyDown"
+                             TextChanged="OnInlineTextBoxTextChanged" />
                 </Canvas>
 
                 <!-- 底部悬浮快捷控制与缩放胶囊 -->

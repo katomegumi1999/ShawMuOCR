@@ -307,6 +307,7 @@ public partial class RecordingPageView : UserControl
             or nameof(RecordingViewModel.TargetAspectRatio)
             or nameof(RecordingViewModel.ShowRegionBorder)
             or nameof(RecordingViewModel.IsRecording)
+            or nameof(RecordingViewModel.IsPaused)
             or nameof(RecordingViewModel.StatElapsed)
             or nameof(RecordingViewModel.Source))
         {
@@ -360,7 +361,9 @@ public partial class RecordingPageView : UserControl
             return;
         }
 
-        string? statusText = $"● REC  {_currentVm.StatElapsed}  |  {bounds.Width} × {bounds.Height}";
+        string? statusText = _currentVm.IsPaused
+            ? $"⏸ 已暂停  {_currentVm.StatElapsed}  |  {bounds.Width} × {bounds.Height}"
+            : $"● REC  {_currentVm.StatElapsed}  |  {bounds.Width} × {bounds.Height}";
         RecordingRegionBorderWindow.ShowOrUpdateOverlay(bounds, true, statusText);
     }
 }

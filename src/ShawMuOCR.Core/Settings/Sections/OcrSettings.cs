@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ShawMuOCR.Core.Sorting;
 
 namespace ShawMuOCR.Core.Settings;
 
@@ -163,6 +164,14 @@ public sealed class OcrSettings
     public int MaxSideLen { get; set; } = 1280;
 
     /// <summary>
+    /// OCR 结果的排版解析方案（手动选择，不做自动判定）。
+    /// 取值见 <see cref="OcrTextLayoutModes"/> 的稳定键名；无法识别时由解析器回退默认值，
+    /// 因此手工改坏配置不会让识别流程失败。
+    /// 默认「智能分段」：把排版折行接回，解决一句话被切成五行的问题。
+    /// </summary>
+    public string TextLayoutMode { get; set; } = OcrTextLayoutModes.DefaultKey;
+
+    /// <summary>
     /// 闲置自动休眠：开启后无操作达到指定时长时自动深度整理并释放非活跃物理内存
     /// </summary>
     public bool EnableIdleSleep { get; set; } = true;
@@ -203,6 +212,7 @@ public sealed class OcrSettings
         SelectedGpuIndex = SelectedGpuIndex,
         EnableAngleDetection = EnableAngleDetection,
         MaxSideLen = MaxSideLen,
+        TextLayoutMode = TextLayoutMode,
         EnableIdleSleep = EnableIdleSleep,
         IdleSleepMinutes = IdleSleepMinutes,
         LongScreenshotMaxHeight = LongScreenshotMaxHeight,

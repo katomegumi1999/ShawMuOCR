@@ -1,0 +1,90 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ShawMuOCR.ViewModels"
+        xmlns:views="using:ShawMuOCR.Views"
+        x:Class="ShawMuOCR.Views.VideoPlayerFloatingWindow"
+        x:DataType="vm:ToolsViewModel"
+        Title="{Binding SelectedVideoFile.FileName, StringFormat=🎬 视频硬件播放器 - {0}, TargetNullValue=🎬 视频硬件播放器}"
+        Width="854" Height="540"
+        MinWidth="480" MinHeight="320"
+        CanResize="True"
+        WindowStartupLocation="CenterScreen"
+        Background="#121214">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- 顶部轻量工具条：置顶开关与快捷收回按钮 -->
+        <Border Grid.Row="0" Background="#1A1A1E" Padding="12,8" BorderBrush="#2C2C32" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="🎬" FontSize="14" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding SelectedVideoFile.FileName, TargetNullValue=无视频}"
+                               FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" MaxWidth="450" />
+                    <TextBlock Text="· 原生 GPU 硬件硬解直通" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <!-- 窗口置顶切换 -->
+                    <Button Padding="8,4" Click="OnToggleTopmostClick" ToolTip.Tip="切换窗口置顶">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="📌" FontSize="12" />
+                            <TextBlock x:Name="TopmostStatusText" Text="置顶" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- 收回至主界面 -->
+                    <Button Classes="accent" Padding="10,4" Click="OnReturnToMainClick" ToolTip.Tip="关闭独立窗口并将画面收回主界面">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="↙" FontSize="12" FontWeight="Bold" />
+                            <TextBlock Text="收回主界面" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 中部大画面：原生硬件硬解渲染宿主（自适应铺满自由缩放） -->
+        <Border Grid.Row="1" Background="#0A0A0C" ClipToBounds="True">
+            <views:RecordingPreviewControl x:Name="FloatingPreviewHost"
+                                          TargetAspectRatio="1.7777"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+        </Border>
+
+        <!-- 底部控制条与时间轴 -->
+        <Border Grid.Row="2" Background="#18181C" Padding="14,10" BorderBrush="#2C2C32" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="8">
+                <!-- 播放/暂停 + 进度条 + 时码 -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button Grid.Column="0" Padding="12,6" Command="{Binding TogglePlayerPlayCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="▶ 播放 (Space)" IsVisible="{Binding !IsPlayerPlaying}" />
+                            <TextBlock Text="⏸ 暂停 (Space)" IsVisible="{Binding IsPlayerPlaying}" />
+                        </StackPanel>
+                    </Button>
+
+                    <Slider Grid.Column="1" Margin="12,0" Minimum="0"
+                            Maximum="{Binding PlayerDuration}"
+                            Value="{Binding PlayerCurrentTime}"
+                            SmallChange="0.05"
+                            LargeChange="0.5" />
+
+                    <TextBlock Grid.Column="2" Text="{Binding PlayerTimeText}" FontSize="12"
+                               FontFamily="Consolas, monospace" VerticalAlignment="Center" />
+                </Grid>
+
+                <!-- 一键打点快捷按键 -->
+                <Grid ColumnDefinitions="*,*">
+                    <Button Grid.Column="0" Margin="0,0,6,0" Content="📍 将当前时刻设为起点"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            ToolTip.Tip="将当前播放时刻自动填入开始时间输入框"
+                            Command="{Binding SetCurrentTimeToStartCommand}" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Content="📍 将当前时刻设为终点"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            ToolTip.Tip="将当前播放时刻自动填入结束时间输入框"
+                            Command="{Binding SetCurrentTimeToEndCommand}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

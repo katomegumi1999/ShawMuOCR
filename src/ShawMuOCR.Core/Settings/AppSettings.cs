@@ -289,6 +289,27 @@ public sealed class AppSettings
     }
 
     [JsonIgnore]
+    public bool CenterScreenshotAnnotationWindow
+    {
+        get => General.CenterScreenshotAnnotationWindow;
+        set => General.CenterScreenshotAnnotationWindow = value;
+    }
+
+    [JsonIgnore]
+    public int ScreenshotAnnotationMode
+    {
+        get => General.ScreenshotAnnotationMode;
+        set => General.ScreenshotAnnotationMode = value;
+    }
+
+    [JsonIgnore]
+    public int AnnotationToolbarTheme
+    {
+        get => General.AnnotationToolbarTheme;
+        set => General.AnnotationToolbarTheme = value;
+    }
+
+    [JsonIgnore]
     public bool EnableClipboard
     {
         get => General.EnableClipboard;

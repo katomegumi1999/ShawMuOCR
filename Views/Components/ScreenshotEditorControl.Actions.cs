@@ -90,7 +90,7 @@ public partial class ScreenshotEditorControl
         {
             CommitInlineText();
 
-            using var rendered = _doc.RenderToBitmap();
+            using var rendered = GetCurrentOutputImage();
             bool copied = await _clipboardService.SetImageAsync(rendered);
 
             if (copied)
@@ -121,8 +121,9 @@ public partial class ScreenshotEditorControl
         try
         {
             var hostTopLevel = TopLevel.GetTopLevel(this);
+            using var outputImg = GetCurrentOutputImage();
             string? filePath = await QuickSaveHelper.QuickSaveAsync(
-                _doc,
+                outputImg,
                 _settingsService,
                 hostTopLevel,
                 successTitle: "✓ 已自动保存到上次路径");
@@ -144,7 +145,9 @@ public partial class ScreenshotEditorControl
         if (_doc == null) return;
         CommitInlineText();
 
-        var dialog = new SaveImageDialog(_doc, _settingsService);
+        using var outputImg = GetCurrentOutputImage();
+        using var outputDoc = new ImageDocument(outputImg);
+        var dialog = new SaveImageDialog(outputDoc, _settingsService);
         var hostWin = VisualRoot as Window ?? TopLevel.GetTopLevel(this) as Window;
         bool result = false;
         if (hostWin != null)
@@ -171,7 +174,7 @@ public partial class ScreenshotEditorControl
         {
             CommitInlineText();
 
-            var rendered = _doc.RenderToBitmap();
+            var rendered = GetCurrentOutputImage();
 
             PixelPoint pinPos = _selectionBounds.HasValue
                 ? new PixelPoint(_selectionBounds.Value.X, _selectionBounds.Value.Y)
@@ -200,7 +203,7 @@ public partial class ScreenshotEditorControl
         try
         {
             CommitInlineText();
-            var rendered = _doc.RenderToBitmap();
+            var rendered = GetCurrentOutputImage();
             TryClose();
 
             if (_ocrCallback != null)
@@ -238,7 +241,7 @@ public partial class ScreenshotEditorControl
         try
         {
             CommitInlineText();
-            var rendered = _doc.RenderToBitmap();
+            var rendered = GetCurrentOutputImage();
 
             var screenPos = GetControlScreenPosition();
             var bounds = _selectionBounds ?? new ScreenRect(
@@ -372,6 +375,12 @@ public partial class ScreenshotEditorControl
                 return;
             }
         }
+        else if (_isInPlaceMode && e.Key == Key.Enter && !InlineTextBox.IsVisible)
+        {
+            OnCopyClick(sender, e);
+            e.Handled = true;
+            return;
+        }
 
         if (e.Key == Key.Z && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
@@ -502,6 +511,7 @@ public partial class ScreenshotEditorControl
         }
         else if (e.Key is Key.C or Key.X)
         {
+            if (_isInPlaceMode) return;
             ToolCropBtn.IsChecked = true;
             OnToolToggleClick(ToolCropBtn, e);
             e.Handled = true;

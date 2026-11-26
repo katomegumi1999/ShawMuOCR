@@ -143,6 +143,19 @@ public class LongScreenshotCapturerTests
         Assert.Contains("后续内容未收入", failed);
     }
 
+    [Fact]
+    public void Describe_ReachedBottom_ReportsReachedBottom()
+    {
+        var result = new LongScreenshotResult(
+            null, 12, 2400, "已拼接 2400 像素（已滚动至底部自动停止）", ReachedBottom: true);
+
+        string text = result.Describe(copied: true);
+
+        Assert.Equal("✓ 长截图已复制到剪贴板（12 帧 / 2400 像素高） · 已滚动至底部自动停止", text);
+        Assert.DoesNotContain("上限", text);
+        Assert.Contains("已滚动至底部自动停止", text);
+    }
+
     // ========================= 退出条件 =========================
 
     [Fact]
