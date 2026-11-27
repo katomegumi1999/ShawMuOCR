@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -19,6 +20,7 @@ using ShawMuOCR.ViewModels;
 using ShawMuOCR.Services.Pdf;
 using SkiaSharp;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.Content;
 
 namespace ShawMuOCR.Services.Batch;
 
@@ -44,10 +46,11 @@ public sealed class BatchOcrProcessor
         _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         _logger = logger;
 
-        // 与截图 OCR 共用同一套排版算法与同一份设置：批量结果和单张识别必须拼出一致的文本，
-        // 否则同一张图走批量与走截图会得到不同的换行，用户无法判断哪个是对的。
+        // 复用同一个排版实现（IOcrTextSorter / OcrLayoutParser），但读批量自己的配置：
+        // 扫描件整页与单张截图的排版诉求不同，因此允许两者配置不同。
+        // 引擎内部的 sorter 仍绑定截图配置，所以下面所有路径都显式用本类的 _textSorter 重排。
         _textSorter = new DefaultOcrTextSorter(
-            () => OcrTextLayoutModes.Parse(settingsService.Current.Ocr.TextLayoutMode));
+            () => OcrTextLayoutModes.Parse(settingsService.Current.Batch.TextLayoutMode));
     }
 
     /// <summary>
@@ -257,8 +260,9 @@ public sealed class BatchOcrProcessor
                 item.Progress = 100;
             });
 
-            string text = options.SplitColumnsByBlocks && result.Blocks.Count > 0
-                ? _textSorter.SortAndFormat(result.Blocks, separateColumns: true)
+            // 即使不分列也用批量自己的 sorter 重排，避免退回引擎内绑定截图配置的 Text。
+            string text = result.Blocks.Count > 0
+                ? _textSorter.SortAndFormat(result.Blocks, separateColumns: options.SplitColumnsByBlocks)
                 : (result.Text ?? string.Empty);
 
             return text;
@@ -280,6 +284,9 @@ public sealed class BatchOcrProcessor
         try
         {
             var sb = new StringBuilder();
+            int maskedImageCount = 0;
+            int skippedImageCount = 0;
+            int undecodedImageCount = 0;
 
             await Task.Run(async () =>
             {
@@ -309,14 +316,23 @@ public sealed class BatchOcrProcessor
                     int targetRotation = ImageOrientationHelper.ResolvePdfRotation(pageRotation, options.ImageRotation);
 
                     var pageText = page.Text?.Trim();
+                    bool hasTextLayer = !string.IsNullOrEmpty(pageText);
                     var images = page.GetImages().ToList();
+
+                    // 文字层优先：收集文字层在页面上的实际占位区域，
+                    // 下面会把图片上这些区域抹掉，只 OCR 剩余没有文字层的部分。
+                    var textLayerBoxes = hasTextLayer && options.PdfPreferTextLayer
+                        ? CollectTextLayerBoxes(page)
+                        : Array.Empty<PdfTextLayerMasker.Box>();
 
                     sb.AppendLine($"--- 第 {pageNum} 页 ---");
 
-                    if (!string.IsNullOrEmpty(pageText))
+                    if (hasTextLayer)
                     {
                         sb.AppendLine(pageText);
                     }
+
+                    bool anyImageDecoded = false;
 
                     if (images.Count > 0)
                     {
@@ -325,45 +341,62 @@ public sealed class BatchOcrProcessor
                             cancellationToken.ThrowIfCancellationRequested();
                             try
                             {
-                                byte[]? bytes = null;
-                                if (img.TryGetPng(out var png))
+                                using var rawBmp = DecodePdfImage(img);
+                                if (rawBmp == null)
                                 {
-                                    bytes = png;
+                                    undecodedImageCount++;
+                                    continue;
                                 }
-                                else
-                                {
-                                    bytes = img.RawBytes.ToArray();
-                                }
+                                anyImageDecoded = true;
 
-                                if (bytes != null && bytes.Length > 0)
+                                if (textLayerBoxes.Length > 0)
                                 {
-                                    using var rawBmp = SKBitmap.Decode(bytes);
-                                    if (rawBmp != null)
+                                    var imageBox = GetImageBox(img);
+                                    int coveredTextCount = PdfTextLayerMasker.CountBoxesInside(imageBox, textLayerBoxes);
+                                    if (coveredTextCount > 0)
                                     {
-                                        using var orientedBmp = ImageOrientationHelper.Rotate(rawBmp, targetRotation);
-                                        using var ocrImg = new OcrImage(orientedBmp.Copy());
-                                        var ocrSw = Stopwatch.StartNew();
-                                        var ocrRes = await engine.RecognizeAsync(ocrImg, cancellationToken);
-                                        ocrSw.Stop();
-
-                                        if (_settingsService.Current.Ocr.TextClean.Enabled)
+                                        // 放置矩阵带旋转/镜像时无法把文字层安全映射到位图像素，整张跳过，
+                                        // 宁可少识别也不让同一段文字重复输出。
+                                        if (!PdfTextLayerMasker.IsAspectCompatible(imageBox, rawBmp))
                                         {
-                                            ocrRes = OcrTextCleaner.CleanResult(ocrRes, _settingsService.Current.Ocr.TextClean);
+                                            skippedImageCount++;
+                                            continue;
                                         }
 
-                                        await lease.ThrottleAsync(engine.UsesLocalCpu ? ocrSw.ElapsedMilliseconds : 0, cancellationToken);
+                                        double coveredRatio = PdfTextLayerMasker.MaskCoveredRegions(rawBmp, imageBox, textLayerBoxes);
+                                        maskedImageCount++;
 
-                                        if (ocrRes.IsSuccess)
+                                        if (coveredRatio >= 0.9)
                                         {
-                                            string pageTextFormatted = options.SplitColumnsByBlocks && ocrRes.Blocks.Count > 0
-                                                ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: true)
-                                                : (ocrRes.Text ?? string.Empty);
-
-                                            if (!string.IsNullOrWhiteSpace(pageTextFormatted))
-                                            {
-                                                sb.AppendLine(pageTextFormatted);
-                                            }
+                                            // 几乎整张图都被文字层覆盖，剩余区域没有需要识别的内容
+                                            skippedImageCount++;
+                                            continue;
                                         }
+                                    }
+                                }
+
+                                using var orientedBmp = ImageOrientationHelper.Rotate(rawBmp, targetRotation);
+                                using var ocrImg = new OcrImage(orientedBmp.Copy());
+                                var ocrSw = Stopwatch.StartNew();
+                                var ocrRes = await engine.RecognizeAsync(ocrImg, cancellationToken);
+                                ocrSw.Stop();
+
+                                if (_settingsService.Current.Ocr.TextClean.Enabled)
+                                {
+                                    ocrRes = OcrTextCleaner.CleanResult(ocrRes, _settingsService.Current.Ocr.TextClean);
+                                }
+
+                                await lease.ThrottleAsync(engine.UsesLocalCpu ? ocrSw.ElapsedMilliseconds : 0, cancellationToken);
+
+                                if (ocrRes.IsSuccess)
+                                {
+                                    string pageTextFormatted = ocrRes.Blocks.Count > 0
+                                        ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: options.SplitColumnsByBlocks)
+                                        : (ocrRes.Text ?? string.Empty);
+
+                                    if (!string.IsNullOrWhiteSpace(pageTextFormatted))
+                                    {
+                                        sb.AppendLine(pageTextFormatted);
                                     }
                                 }
                             }
@@ -377,7 +410,9 @@ public sealed class BatchOcrProcessor
                             }
                         }
                     }
-                    else if (string.IsNullOrEmpty(pageText))
+
+                    // 无文字层且没有任何一张内嵌位图能解码（或压根没有内嵌图）时，整页渲染兜底
+                    if (!hasTextLayer && !anyImageDecoded)
                     {
                         // 既无文字层也无内嵌位图（GIS / CAD / 排版软件导出的矢量型、文字转路径型 PDF）：
                         // 整页渲染成位图后再 OCR，否则整页都会是空白。
@@ -400,8 +435,8 @@ public sealed class BatchOcrProcessor
 
                                 if (ocrRes.IsSuccess)
                                 {
-                                    string renderedText = options.SplitColumnsByBlocks && ocrRes.Blocks.Count > 0
-                                        ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: true)
+                                    string renderedText = ocrRes.Blocks.Count > 0
+                                        ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: options.SplitColumnsByBlocks)
                                         : (ocrRes.Text ?? string.Empty);
 
                                     if (!string.IsNullOrWhiteSpace(renderedText))
@@ -421,12 +456,116 @@ public sealed class BatchOcrProcessor
                 }
             }, cancellationToken);
 
+            if (undecodedImageCount > 0)
+            {
+                _logger?.Warn($"{item.FileName} - {undecodedImageCount} 张内嵌图片无法解码，已尝试整页渲染兜底");
+                LogProduced?.Invoke($"  ↳ {undecodedImageCount} 张内嵌图片无法解码，已尝试整页渲染兜底");
+            }
+
+            if (maskedImageCount > 0 || skippedImageCount > 0)
+            {
+                string summary = $"文字层优先: {maskedImageCount} 张图片的已有文字区域直接沿用原文";
+                if (skippedImageCount > 0)
+                {
+                    summary += $"，{skippedImageCount} 张整图跳过 OCR";
+                }
+                _logger?.Info($"{item.FileName} - {summary}");
+                LogProduced?.Invoke($"  ↳ {summary}");
+            }
+
             return sb.ToString().Trim();
         }
         finally
         {
             enginePool.Return(engine);
         }
+    }
+
+    /// <summary>
+    /// 解码 PDF 内嵌图片。部分生成器会写成 Filter=[/FlateDecode, /DCTDecode]：
+    /// RawBytes 是 zlib 压缩后的 JPEG，PdfPig 的 TryGetPng 与 SkiaSharp 都无法直接解码，
+    /// 这类页面原先会被静默跳过，导致整份 PDF“什么都识别不出来”。
+    /// </summary>
+    private static SKBitmap? DecodePdfImage(IPdfImage image)
+    {
+        try
+        {
+            if (image.TryGetPng(out var png) && png is { Length: > 0 })
+            {
+                var pngBitmap = SKBitmap.Decode(png);
+                if (pngBitmap != null) return pngBitmap;
+            }
+
+            var raw = image.RawBytes.ToArray();
+            if (raw.Length == 0) return null;
+
+            try
+            {
+                var direct = SKBitmap.Decode(raw);
+                if (direct != null) return direct;
+            }
+            catch
+            {
+                // 非 Skia 可直接识别的编码，继续尝试解压
+            }
+
+            // zlib 头 0x78：先 FlateDecode 再交给 Skia 解码（通常是 DCTDecode 的 JPEG）
+            if (raw.Length > 2 && raw[0] == 0x78)
+            {
+                using var input = new MemoryStream(raw);
+                using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+                using var output = new MemoryStream();
+                zlib.CopyTo(output);
+                var inflated = output.ToArray();
+                if (inflated.Length > 0)
+                {
+                    return SKBitmap.Decode(inflated);
+                }
+            }
+        }
+        catch
+        {
+            // 解码失败由调用方按“无法解码”处理
+        }
+
+        return null;
+    }
+
+    /// <summary>收集文字层字符在页面上的占位矩形，用于把对应区域从内嵌图片中抹掉。</summary>
+    private static PdfTextLayerMasker.Box[] CollectTextLayerBoxes(Page page)
+    {
+        try
+        {
+            var letters = page.Letters;
+            if (letters == null || letters.Count == 0)
+            {
+                return Array.Empty<PdfTextLayerMasker.Box>();
+            }
+
+            var boxes = new List<PdfTextLayerMasker.Box>(letters.Count);
+            foreach (var letter in letters)
+            {
+                var rect = letter.BoundingBox;
+                var box = PdfTextLayerMasker.FromRectangle(rect.Left, rect.Bottom, rect.Right, rect.Top);
+                if (box.Width > 0.01 && box.Height > 0.01)
+                {
+                    boxes.Add(box);
+                }
+            }
+            return boxes.ToArray();
+        }
+        catch
+        {
+            // 文字层解析异常时退化为「无法遮罩」，不影响后续 OCR
+            return Array.Empty<PdfTextLayerMasker.Box>();
+        }
+    }
+
+    /// <summary>获取内嵌图片在页面上的放置矩形。</summary>
+    private static PdfTextLayerMasker.Box GetImageBox(IPdfImage image)
+    {
+        var rect = image.BoundingBox;
+        return PdfTextLayerMasker.FromRectangle(rect.Left, rect.Bottom, rect.Right, rect.Top);
     }
 
     private async Task ExportResultFilesAsync(

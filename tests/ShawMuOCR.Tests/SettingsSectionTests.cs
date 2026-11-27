@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using ShawMuOCR.Core.Settings;
+using ShawMuOCR.Core.Sorting;
 using Xunit;
 
 namespace ShawMuOCR.Tests;
@@ -179,5 +180,117 @@ public class SettingsSectionTests : IDisposable
         Assert.Equal("Alt+1", original.Hotkeys.Ocr);
         Assert.Equal(50u, original.Recording.Fps);
         Assert.False(original.General.AutoCopy);
+    }
+
+    [Fact]
+    public void BatchTextLayoutMode_DefaultsToSmartParagraph()
+    {
+        var settings = new AppSettings();
+
+        Assert.Equal(OcrTextLayoutModes.DefaultKey, settings.Batch.TextLayoutMode);
+        Assert.Equal("SmartParagraph", settings.Batch.TextLayoutMode);
+        Assert.Equal(OcrTextLayoutModes.DefaultKey, settings.Ocr.TextLayoutMode);
+    }
+
+    [Fact]
+    public void BatchTextLayoutMode_IsIndependentFromScreenshotSetting()
+    {
+        var settings = new AppSettings();
+        settings.Ocr.TextLayoutMode = "None";
+
+        // 改截图的排版方案不得影响批量
+        Assert.Equal("None", settings.Ocr.TextLayoutMode);
+        Assert.Equal("SmartParagraph", settings.Batch.TextLayoutMode);
+
+        settings.Batch.TextLayoutMode = "CodeBlock";
+        Assert.Equal("None", settings.Ocr.TextLayoutMode);
+        Assert.Equal("CodeBlock", settings.Batch.TextLayoutMode);
+    }
+
+    [Fact]
+    public void BatchTextLayoutMode_SurvivesCloneAndJsonRoundTrip()
+    {
+        var service = new JsonSettingsService(_path);
+        service.Current.Batch.TextLayoutMode = "CodeBlock";
+        service.Current.Ocr.TextLayoutMode = "PreserveLines";
+
+        var clone = service.Current.Clone();
+        Assert.Equal("CodeBlock", clone.Batch.TextLayoutMode);
+        Assert.Equal("PreserveLines", clone.Ocr.TextLayoutMode);
+
+        service.Save(clone);
+        var reloaded = new JsonSettingsService(_path);
+
+        Assert.Equal("CodeBlock", reloaded.Current.Batch.TextLayoutMode);
+        Assert.Equal("PreserveLines", reloaded.Current.Ocr.TextLayoutMode);
+    }
+
+    [Fact]
+    public void BatchTextLayoutMode_OldConfigWithoutField_UsesDefault()
+    {
+        // 老配置里 Batch 节点存在但没有 TextLayoutMode 字段
+        File.WriteAllText(_path, """
+        {
+          "Batch": { "MaxCores": 4 },
+          "Ocr": { "MaxSideLen": 1600 }
+        }
+        """);
+
+        var service = new JsonSettingsService(_path);
+
+        Assert.Equal(OcrTextLayoutModes.DefaultKey, service.Current.Batch.TextLayoutMode);
+        Assert.Equal(4, service.Current.Batch.MaxCores);
+    }
+
+    [Fact]
+    public void HttpTextLayoutMode_DefaultsToSmartParagraph()
+    {
+        var settings = new AppSettings();
+        Assert.Equal(OcrTextLayoutModes.DefaultKey, settings.HttpApi.TextLayoutMode);
+    }
+
+    [Fact]
+    public void ThreeTextLayoutModes_AreMutuallyIndependent()
+    {
+        var settings = new AppSettings();
+        settings.Ocr.TextLayoutMode = "PreserveLines";
+        settings.Batch.TextLayoutMode = "CodeBlock";
+        settings.HttpApi.TextLayoutMode = "None";
+
+        Assert.Equal("PreserveLines", settings.Ocr.TextLayoutMode);
+        Assert.Equal("CodeBlock", settings.Batch.TextLayoutMode);
+        Assert.Equal("None", settings.HttpApi.TextLayoutMode);
+
+        var clone = settings.Clone();
+        Assert.Equal("PreserveLines", clone.Ocr.TextLayoutMode);
+        Assert.Equal("CodeBlock", clone.Batch.TextLayoutMode);
+        Assert.Equal("None", clone.HttpApi.TextLayoutMode);
+    }
+
+    [Fact]
+    public void HttpTextLayoutMode_SurvivesJsonRoundTrip()
+    {
+        var service = new JsonSettingsService(_path);
+        service.Current.HttpApi.TextLayoutMode = "SingleLine";
+        service.Current.Ocr.TextLayoutMode = "PreserveLines";
+        service.Save(service.Current);
+
+        var reloaded = new JsonSettingsService(_path);
+        Assert.Equal("SingleLine", reloaded.Current.HttpApi.TextLayoutMode);
+        Assert.Equal("PreserveLines", reloaded.Current.Ocr.TextLayoutMode);
+    }
+
+    [Fact]
+    public void HttpTextLayoutMode_OldConfigWithoutField_UsesDefault()
+    {
+        File.WriteAllText(_path, """
+        {
+          "HttpApi": { "Port": 9000 }
+        }
+        """);
+
+        var service = new JsonSettingsService(_path);
+        Assert.Equal(OcrTextLayoutModes.DefaultKey, service.Current.HttpApi.TextLayoutMode);
+        Assert.Equal(9000, service.Current.HttpApi.Port);
     }
 }

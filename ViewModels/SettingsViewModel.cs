@@ -745,7 +745,8 @@ public partial class SettingsViewModel : ViewModelBase
         new OcrTextLayoutOption(OcrTextLayoutMode.SmartParagraph),
         new OcrTextLayoutOption(OcrTextLayoutMode.PreserveLines),
         new OcrTextLayoutOption(OcrTextLayoutMode.SingleLine),
-        new OcrTextLayoutOption(OcrTextLayoutMode.CodeBlock)
+        new OcrTextLayoutOption(OcrTextLayoutMode.CodeBlock),
+        new OcrTextLayoutOption(OcrTextLayoutMode.None)
     };
     public ObservableCollection<int> AvailableLongScreenshotHeights { get; } = new();
     public ObservableCollection<int> AvailableIdleSleepMinutes { get; } = new();

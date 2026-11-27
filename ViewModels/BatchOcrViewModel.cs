@@ -14,6 +14,7 @@ using ShawMuOCR.Core.Logging;
 using ShawMuOCR.Core.OCR;
 using ShawMuOCR.Core.Scheduling;
 using ShawMuOCR.Core.Settings;
+using ShawMuOCR.Core.Sorting;
 using ShawMuOCR.Services.Batch;
 
 namespace ShawMuOCR.ViewModels;
@@ -55,7 +56,16 @@ public partial class BatchOcrViewModel : ViewModelBase
     private bool _exportDocx;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedTextLayoutModeDescription))]
     private bool _splitColumnsByBlocks = true;
+
+    /// <summary>PDF 文字层优先：已有文字层的区域直接输出原文，不再重复 OCR。</summary>
+    [ObservableProperty]
+    private bool _pdfPreferTextLayer = true;
+
+    /// <summary>批量转换结束后自动移除列表中已成功完成的文件（失败项保留）</summary>
+    [ObservableProperty]
+    private bool _autoRemoveCompleted;
 
     [ObservableProperty]
     private bool _isSuffixEnabled = true;
@@ -135,12 +145,44 @@ public partial class BatchOcrViewModel : ViewModelBase
         _ => ImageRotationMode.Auto
     };
 
+    /// <summary>与设置页共用同一组选项定义，读写的是 Batch.TextLayoutMode，不影响截图设置。</summary>
+    public ObservableCollection<OcrTextLayoutOption> AvailableTextLayoutModes { get; } = new()
+    {
+        new OcrTextLayoutOption(OcrTextLayoutMode.SmartParagraph),
+        new OcrTextLayoutOption(OcrTextLayoutMode.PreserveLines),
+        new OcrTextLayoutOption(OcrTextLayoutMode.SingleLine),
+        new OcrTextLayoutOption(OcrTextLayoutMode.CodeBlock),
+        new OcrTextLayoutOption(OcrTextLayoutMode.None)
+    };
+
+    [ObservableProperty]
+    private string _textLayoutMode = OcrTextLayoutModes.DefaultKey;
+
+    [ObservableProperty]
+    private OcrTextLayoutOption? _selectedTextLayoutOption;
+
+    public string SelectedTextLayoutModeDescription =>
+        (SelectedTextLayoutOption?.Description
+         ?? OcrTextLayoutModes.GetDescription(OcrTextLayoutMode.SmartParagraph))
+        + (SplitColumnsByBlocks ? "（当前开启按检测框分列，此方案不生效）" : string.Empty);
+
+    partial void OnSelectedTextLayoutOptionChanged(OcrTextLayoutOption? value)
+    {
+        OnPropertyChanged(nameof(SelectedTextLayoutModeDescription));
+        if (value is not null && !string.Equals(TextLayoutMode, value.Key, StringComparison.Ordinal))
+        {
+            TextLayoutMode = value.Key;
+            SaveSettings();
+        }
+    }
+
     public int MaxProcessorCount => IsGpuAccelerated ? 8 : CpuSchedulingHelper.SystemCoreCount;
 
     partial void OnExportTxtChanged(bool value) => SaveSettings();
     partial void OnExportXlsxChanged(bool value) => SaveSettings();
     partial void OnExportDocxChanged(bool value) => SaveSettings();
     partial void OnSplitColumnsByBlocksChanged(bool value) => SaveSettings();
+    partial void OnPdfPreferTextLayerChanged(bool value) => SaveSettings();
     partial void OnImageRotationIndexChanged(int value) => SaveSettings();
     partial void OnIsSuffixEnabledChanged(bool value) => SaveSettings();
     partial void OnSuffixTextChanged(string value) => SaveSettings();
@@ -249,6 +291,7 @@ public partial class BatchOcrViewModel : ViewModelBase
         s.BatchExportXlsx = ExportXlsx;
         s.BatchExportDocx = ExportDocx;
         s.BatchSplitColumnsByBlocks = SplitColumnsByBlocks;
+        s.Batch.PdfPreferTextLayer = PdfPreferTextLayer;
         s.BatchImageRotationIndex = ImageRotationIndex;
         s.BatchIsSuffixEnabled = IsSuffixEnabled;
         s.BatchSuffixText = SuffixText;
@@ -263,6 +306,9 @@ public partial class BatchOcrViewModel : ViewModelBase
             s.BatchMaxCores = MaxCores;
         }
         s.BatchCpuLimitPercent = CpuLimitPercent;
+        s.Batch.TextLayoutMode = string.IsNullOrWhiteSpace(TextLayoutMode)
+            ? OcrTextLayoutModes.DefaultKey
+            : TextLayoutMode;
         _settingsService.Save(s);
     }
 
@@ -330,6 +376,13 @@ public partial class BatchOcrViewModel : ViewModelBase
         ExportXlsx = s.BatchExportXlsx;
         ExportDocx = s.BatchExportDocx;
         SplitColumnsByBlocks = s.BatchSplitColumnsByBlocks;
+        PdfPreferTextLayer = s.Batch.PdfPreferTextLayer;
+        TextLayoutMode = string.IsNullOrWhiteSpace(s.Batch.TextLayoutMode)
+            ? OcrTextLayoutModes.DefaultKey
+            : s.Batch.TextLayoutMode;
+        SelectedTextLayoutOption = AvailableTextLayoutModes.FirstOrDefault(o =>
+                                       string.Equals(o.Key, TextLayoutMode, StringComparison.Ordinal))
+                                   ?? AvailableTextLayoutModes[0];
         ImageRotationIndex = Math.Clamp(s.BatchImageRotationIndex, 0, 4);
         IsSuffixEnabled = s.BatchIsSuffixEnabled;
         SuffixText = string.IsNullOrEmpty(s.BatchSuffixText) ? "_ocr" : s.BatchSuffixText;
@@ -616,6 +669,7 @@ public partial class BatchOcrViewModel : ViewModelBase
                 ExportXlsx = ExportXlsx,
                 ExportDocx = ExportDocx,
                 SplitColumnsByBlocks = SplitColumnsByBlocks,
+                PdfPreferTextLayer = PdfPreferTextLayer,
                 IsSuffixEnabled = IsSuffixEnabled,
                 SuffixText = SuffixText,
                 UseOriginalFolder = UseOriginalFolder,
@@ -658,6 +712,24 @@ public partial class BatchOcrViewModel : ViewModelBase
 
             StatusMessage = $"✓ 批量转换完成: 成功 {finalCompleted} 项，失败 {finalFailed} 项 (耗时 {totalSw.Elapsed.TotalSeconds:F1}s)";
             AddLog($"🎉 批量转换完成: 成功 {finalCompleted} 项，失败 {finalFailed} 项 (总耗时 {totalSw.Elapsed.TotalSeconds:F1}s)");
+
+            // 按开关自动移除已成功的文件，失败项保留便于重试
+            if (AutoRemoveCompleted)
+            {
+                var completedItems = Items
+                    .Where(x => x.Status == Core.Batch.BatchItemStatus.Completed)
+                    .ToList();
+                foreach (var item in completedItems)
+                {
+                    Items.Remove(item);
+                }
+
+                if (completedItems.Count > 0)
+                {
+                    AddLog($"已自动移除 {completedItems.Count} 个已完成文件");
+                    StatusMessage += $"；已自动移除 {completedItems.Count} 个已完成文件";
+                }
+            }
         }
         catch (OperationCanceledException)
         {

@@ -1,3 +1,5 @@
+using ShawMuOCR.Core.Sorting;
+
 namespace ShawMuOCR.Core.Settings;
 
 /// <summary>
@@ -46,6 +48,13 @@ public sealed class HttpApiSettings
     /// </summary>
     public int MaxRequestBodyMb { get; set; } = 0;
 
+    /// <summary>
+    /// HTTP 接口自己的文字排版方案，与截图 OCR 的 <c>Ocr.TextLayoutMode</c> 相互独立。
+    /// 算法仍是同一个 <see cref="OcrLayoutParser"/> / <see cref="IOcrTextSorter"/>。
+    /// 请求带 <c>splitColumns=true</c> 时该配置会被绕过（TSV 必须逐行保列）。
+    /// </summary>
+    public string TextLayoutMode { get; set; } = OcrTextLayoutModes.DefaultKey;
+
     public HttpApiSettings Clone() => new()
     {
         Port = Port,
@@ -58,6 +67,7 @@ public sealed class HttpApiSettings
         GpuStreams = GpuStreams,
         CpuLimitPercent = CpuLimitPercent,
         SchedulerMode = SchedulerMode,
-        MaxRequestBodyMb = MaxRequestBodyMb
+        MaxRequestBodyMb = MaxRequestBodyMb,
+        TextLayoutMode = TextLayoutMode
     };
 }

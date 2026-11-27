@@ -65,6 +65,13 @@
                                 ToolTip.Tip="清空当前待转换任务列表">
                             <TextBlock Text="清空列表" FontSize="12" />
                         </Button>
+
+                        <CheckBox IsChecked="{Binding AutoRemoveCompleted}"
+                                  Content="自动移除已完成"
+                                  FontSize="12"
+                                  Padding="0"
+                                  VerticalAlignment="Center"
+                                  ToolTip.Tip="批量转换结束后自动从列表中移除已成功的文件，失败项保留便于重试" />
                     </StackPanel>
 
                     <!-- 中间状态简述 -->
@@ -148,6 +155,13 @@
                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                   FontWeight="Medium"
                                   ToolTip.Tip="开启后，同行内的各个文字检测框将作为独立列单元格写入 Excel（A1, B1, C1...），避免整行挤入单个单元格" />
+                        <CheckBox IsChecked="{Binding PdfPreferTextLayer}"
+                                  Content="PDF 文字层优先"
+                                  FontSize="12"
+                                  Margin="12,0,12,0"
+                                  Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                  FontWeight="Medium"
+                                  ToolTip.Tip="PDF 页面若自带文字层（如扫描件附带的 OCR 文字层），已有文字的区域直接输出原文，不再重复 OCR，避免同一段文字出现两遍" />
                     </WrapPanel>
 
                     <!-- 页面旋转与后缀文件名同行排列 -->
@@ -174,6 +188,27 @@
                                      VerticalAlignment="Center"
                                      ToolTip.Tip="例: 原文件名_ocr.xlsx" />
                         </StackPanel>
+                    </WrapPanel>
+
+                    <!-- 批量文字排版：与截图 OCR 共用算法，但配置独立 -->
+                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="文字排版:" FontSize="12" VerticalAlignment="Center" FontWeight="Medium" />
+                            <ComboBox ItemsSource="{Binding AvailableTextLayoutModes}"
+                                      SelectedItem="{Binding SelectedTextLayoutOption}"
+                                      Width="170" FontSize="12" Padding="8,3"
+                                      ToolTip.Tip="批量转换专用，与截图 OCR 的设置互不影响；使用同一套排版算法">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding Description}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <TextBlock Text="{Binding SelectedTextLayoutModeDescription}"
+                                   FontSize="11" MaxWidth="460" TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </WrapPanel>
 
                     <!-- 导出路径选择 -->

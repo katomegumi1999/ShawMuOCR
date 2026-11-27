@@ -47,6 +47,13 @@ public static class OcrLayoutParser
     private const float ParagraphGapRatio = 0.5f;
 
     /// <summary>
+    /// 「短独立条目」的宽度上限（行高倍数）。UI 表单标签、按钮文字、列表项通常不超过
+    /// 12 个汉字的宽度；正文折行即便最后一行短，前面几行也会远超这个倍数。
+    /// 用行高当尺子而不是绝对像素，与其余判据保持同一量纲。
+    /// </summary>
+    private const float ShortEntryMaxHeightRatio = 12f;
+
+    /// <summary>
     /// 对 OCR 文字块做排版解析并输出最终文本。
     /// </summary>
     /// <param name="blocks">OCR 引擎返回的文字块（含包围盒与四点多边形）。</param>
@@ -65,11 +72,22 @@ public static class OcrLayoutParser
             return string.Empty;
         }
 
-        // 表格分列与逐行模式共用老路径：这两条路必须和改造前逐字节一致，
-        // 任何偏差都会让「粘贴到 Excel 是否错列」这类回归无从判断。
-        if (separateColumns || mode == OcrTextLayoutMode.PreserveLines)
+        // 表格分列（TSV）优先：必须一个视觉行一行，任何排版方案都不适用
+        if (separateColumns)
         {
-            return FormatByVisualLines(blocks, separateColumns);
+            return FormatByVisualLines(blocks, true);
+        }
+
+        // 无：完全不介入，按引擎返回顺序逐块输出
+        if (mode == OcrTextLayoutMode.None)
+        {
+            return FormatRaw(blocks);
+        }
+
+        // 逐行：与改造前逐字节一致
+        if (mode == OcrTextLayoutMode.PreserveLines)
+        {
+            return FormatByVisualLines(blocks, false);
         }
 
         var units = Prepare(blocks);
@@ -93,11 +111,57 @@ public static class OcrLayoutParser
                 ApplyCodeBlock(lines);
                 break;
             default:
-                ApplyParagraphs(lines);
+                // 智能分段遇到代码版面时自动改走代码段处理。
+                // 代价是不对称的：代码一旦被合并成一段就彻底不可读；而正文被误判成代码，
+                // 最坏结果只是「退化为逐行保留 + 行首按几何还原缩进」，正文左边界本来就对齐，
+                // 还原出的层级是 0，等于没有副作用。所以这里允许偏松。
+                if (LooksLikeCode(lines))
+                {
+                    ApplyCodeBlock(lines);
+                }
+                else
+                {
+                    ApplyParagraphs(lines);
+                }
                 break;
         }
 
         return Compose(lines);
+    }
+
+    // ==================================================================
+    // 无处理：按引擎原始顺序原样输出
+    // ==================================================================
+
+    /// <summary>
+    /// 原样输出：按引擎返回顺序，每个文字块一行，不排序、不合并、<b>不 Trim</b>。
+    ///
+    /// 注意：本模式<b>不会</b>还原代码缩进。PaddleOCR 的 det 框贴着字形切，缩进空白不在
+    /// 任何文字框内，引擎 Text 里没有前导空格——不 Trim 也只是吐出原样，留不住本来就没有的东西。
+    /// 代码缩进是几何重建的：只有 CodeBlock 模式、或智能分段命中代码时，
+    /// 才由 <see cref="ApplyCodeBlock"/> 按左边界差值量化层级并补空格。
+    /// 本模式的价值是「引擎原始顺序 + 原始文本」，用作排查基准。
+    /// </summary>
+    private static string FormatRaw(IReadOnlyList<OcrTextBlock> blocks)
+    {
+        var sb = new StringBuilder(blocks.Count * 16);
+
+        foreach (var block in blocks)
+        {
+            if (block is null || block.Text is null || block.Text.Length == 0)
+            {
+                continue;
+            }
+
+            if (sb.Length > 0)
+            {
+                sb.Append('\n');
+            }
+
+            sb.Append(block.Text);
+        }
+
+        return sb.ToString();
     }
 
     // ==================================================================
@@ -420,6 +484,11 @@ public static class OcrLayoutParser
     /// <summary>
     /// 按左边界排序后向右做贪心链式合并。相比「按 Y 中心全局聚类」，
     /// 链式合并不会因为某个离群块把整行的平均中心拉偏，也不会跨栏串行。
+    ///
+    /// 排序键必须是 Left 而不是 Top：内层用「候选左侧落进已合并范围就跳过」来防重复检测，
+    /// 这个判据的前提是行首一定是本行最左的块。曾按 Top 排序试图让内层提前 break，
+    /// 结果倾斜矫正后左右两段 Top 差 0.5px，右段先当行首、左段被误判成重复框，
+    /// 一行被拆成两行 —— 12 ms 的收益换不来这个风险，遂放弃。
     /// </summary>
     private static List<Line> BuildLines(List<Unit> units)
     {
@@ -570,6 +639,16 @@ public static class OcrLayoutParser
                 sameParagraph = false;
             }
 
+            // UI 表单/界面文案：连续两行都是短条目时各自独立。
+            // 「用户名/手机号 / 登录密码 / 请输入验证码」这类行的左边缘、右边缘、行距
+            // 和正文折行几乎一样，只靠几何必然粘成一句。用「宽度 ≤ 12 倍行高 + 无句末标点」
+            // 识别短条目；只有相邻两行都命中才切，避免把正常段落的短末行单独切出去。
+            // 代价是窄栏正文（每行都很短）会退化成逐行——比表单字段被粘成一坨要好得多。
+            if (sameParagraph && IsShortEntry(current[^1]) && IsShortEntry(line))
+            {
+                sameParagraph = false;
+            }
+
             if (sameParagraph)
             {
                 paraLeft = (paraLeft + line.Left) * 0.5f;
@@ -662,6 +741,13 @@ public static class OcrLayoutParser
                 {
                     mergeUp = false;
                 }
+
+                // 连续短条目（表单标签/列表项）不能因孤行归并重新粘回去，
+                // 否则 ApplyParagraphs 里刚切开的 UI 文案会在这里被吃掉。
+                if (mergeUp && IsShortEntry(previousLast) && IsShortEntry(line))
+                {
+                    mergeUp = false;
+                }
             }
 
             if (i < paragraphs.Count - 1)
@@ -688,6 +774,11 @@ public static class OcrLayoutParser
                 // 没有这一条，「第一句。」「第二句。」会被当成「段末短行 + 下段首行」粘起来：
                 // 向上方向由上面的 Count==1 检查挡住，向下方向就靠这里。
                 if (mergeDown && LooksLikeParagraphEnd(line.Text))
+                {
+                    mergeDown = false;
+                }
+
+                if (mergeDown && IsShortEntry(line) && IsShortEntry(nextFirst))
                 {
                     mergeDown = false;
                 }
@@ -719,6 +810,21 @@ public static class OcrLayoutParser
                 spacings.RemoveAt(i);
             }
         }
+    }
+
+    /// <summary>
+    /// 是否是一个独立的短条目（表单标签、按钮、列表项）。
+    /// 宽度按行高归一化，且不以句末标点收尾——有句末标点的短句由现有标点兜底处理。
+    /// </summary>
+    private static bool IsShortEntry(Line line)
+    {
+        if (string.IsNullOrEmpty(line.Text) || LooksLikeParagraphEnd(line.Text))
+        {
+            return false;
+        }
+
+        float height = MathF.Max(line.Height, 1f);
+        return line.Right - line.Left <= height * ShortEntryMaxHeightRatio;
     }
 
     /// <summary>
@@ -840,6 +946,169 @@ public static class OcrLayoutParser
         }
 
         return sb.ToString();
+    }
+
+    // ==================================================================
+    // 代码版面识别（智能分段内部的子判断）
+    // ==================================================================
+
+    /// <summary>代码判断至少需要的行数。两行以内无法可靠区分代码与正文。</summary>
+    private const int MinCodeLines = 3;
+
+    /// <summary>左边界至少需要的缩进层级数。中文正文最多两级：无缩进、首行缩进两字符。</summary>
+    private const int MinCodeIndentLevels = 3;
+
+    /// <summary>边界聚类的容差（行高倍数）。半行高以内视为同一层级。</summary>
+    private const float ClusterToleranceRatio = 0.5f;
+
+    /// <summary>半角编程符号的密度下限。</summary>
+    private const float CodeSymbolDensity = 0.08f;
+
+    /// <summary>行首命中代码关键字的行数下限。</summary>
+    private const int MinCodeKeywordLines = 2;
+
+    private static readonly string[] CodeLinePrefixes =
+    [
+        "if ", "if(", "for ", "for(", "while ", "while(", "return", "def ", "class ",
+        "import ", "from ", "package ", "public ", "private ", "protected ", "static ",
+        "void ", "var ", "let ", "const ", "function ", "func ", "#include", "#define",
+        "using ", "namespace ", "else", "elif ", "try", "catch", "switch ", "case ",
+        "SELECT ", "select ", "INSERT ", "UPDATE ", "DELETE ", "FROM ", "WHERE ",
+        "</", "<div", "<span", "<p>", "});", "};"
+    ];
+
+    /// <summary>
+    /// 判断这组视觉行更像代码而不是正文。
+    ///
+    /// 三个条件必须同时成立：
+    /// ① 左边界出现三个以上层级 —— 代码是阶梯缩进，中文正文最多两级（无缩进 / 首行缩进两字符）；
+    /// ② 右边界同样散乱 —— 代码不会两端对齐；这一条同时挡掉表格，因为表格每列右边界固定；
+    /// ③ 半角符号密度够高，或行首命中常见关键字 —— 挡掉「左边界多层级但内容是文字」的三列表格。
+    ///
+    /// 判松了不会闯祸：正文被判成代码时，左边界本来就在同一层级，还原出的缩进是 0，
+    /// 结果只是退化成逐行保留。判紧了才会出问题 —— 代码被合并成一段就彻底不可读。
+    /// </summary>
+    private static bool LooksLikeCode(List<Line> lines)
+    {
+        if (lines.Count < MinCodeLines)
+        {
+            return false;
+        }
+
+        float sumHeight = 0f;
+        foreach (var line in lines)
+        {
+            sumHeight += MathF.Max(line.Height, 1f);
+        }
+
+        float tolerance = sumHeight / lines.Count * ClusterToleranceRatio;
+
+        var lefts = new float[lines.Count];
+        var rights = new float[lines.Count];
+        for (int i = 0; i < lines.Count; i++)
+        {
+            lefts[i] = lines[i].Left;
+            rights[i] = lines[i].Right;
+        }
+
+        if (CountClusters(lefts, tolerance) < MinCodeIndentLevels)
+        {
+            return false;
+        }
+
+        if (CountClusters(rights, tolerance) < MinCodeIndentLevels)
+        {
+            return false;
+        }
+
+        return HasCodeSymbols(lines) || HasCodeLinePrefix(lines);
+    }
+
+    /// <summary>
+    /// 把一组坐标按容差聚成若干簇，返回簇数。比较基准是「当前簇的锚点」而不是「上一个值」，
+    /// 否则 10 / 21 / 32 这种等距链式漂移会被误算成同一簇。
+    /// </summary>
+    private static int CountClusters(float[] values, float tolerance)
+    {
+        if (values.Length == 0)
+        {
+            return 0;
+        }
+
+        var sorted = values.ToArray();
+        Array.Sort(sorted);
+
+        int clusters = 1;
+        float anchor = sorted[0];
+
+        for (int i = 1; i < sorted.Length; i++)
+        {
+            if (sorted[i] - anchor > tolerance)
+            {
+                clusters++;
+                anchor = sorted[i];
+            }
+        }
+
+        return clusters;
+    }
+
+    private static bool HasCodeSymbols(List<Line> lines)
+    {
+        int symbols = 0;
+        int total = 0;
+
+        foreach (var line in lines)
+        {
+            foreach (char c in line.Text)
+            {
+                if (char.IsWhiteSpace(c))
+                {
+                    continue;
+                }
+
+                total++;
+                if (IsCodeSymbol(c))
+                {
+                    symbols++;
+                }
+            }
+        }
+
+        return total > 0 && symbols >= total * CodeSymbolDensity;
+    }
+
+    /// <summary>
+    /// 只收编程符号，刻意排除句点、逗号、连字符、引号 ——
+    /// 它们在英文正文与中文标点里同样常见，算进来会让密度判据失去区分度。
+    /// </summary>
+    private static bool IsCodeSymbol(char c) =>
+        c is '{' or '}' or '(' or ')' or '[' or ']' or ';' or '=' or '<' or '>' or '&' or '|'
+            or '!' or '+' or '*' or '/' or '\\' or '_' or '#' or '@' or '$' or '~' or '^' or '%' or ':';
+
+    private static bool HasCodeLinePrefix(List<Line> lines)
+    {
+        int hits = 0;
+
+        foreach (var line in lines)
+        {
+            string text = line.Text.TrimStart();
+            foreach (string prefix in CodeLinePrefixes)
+            {
+                if (text.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    hits++;
+                    break;
+                }
+            }
+
+            if (hits >= MinCodeKeywordLines)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // ==================================================================

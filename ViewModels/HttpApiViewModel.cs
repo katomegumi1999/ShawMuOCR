@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -11,6 +12,7 @@ using ShawMuOCR.Core.Clipboard;
 using ShawMuOCR.Core.Logging;
 using ShawMuOCR.Core.OCR;
 using ShawMuOCR.Core.Settings;
+using ShawMuOCR.Core.Sorting;
 using ShawMuOCR.Services.Http;
 
 namespace ShawMuOCR.ViewModels;
@@ -187,6 +189,36 @@ public partial class HttpApiViewModel : ViewModelBase, IDisposable
     public string ConcurrencyValueText => IsGpuAccelerated ? $"{MaxCores} 路并发" : $"{MaxCores} 核";
     public string UsageLimitLabel => IsGpuAccelerated ? "GPU 算力占空比上限:" : "CPU 利用率上限 (占空比限流):";
     public string UsageLimitValueText => $"{CpuLimitPercent}%";
+
+    /// <summary>与设置页共用同一组选项定义，读写 HttpApi.TextLayoutMode。</summary>
+    public ObservableCollection<OcrTextLayoutOption> AvailableTextLayoutModes { get; } = new()
+    {
+        new OcrTextLayoutOption(OcrTextLayoutMode.SmartParagraph),
+        new OcrTextLayoutOption(OcrTextLayoutMode.PreserveLines),
+        new OcrTextLayoutOption(OcrTextLayoutMode.SingleLine),
+        new OcrTextLayoutOption(OcrTextLayoutMode.CodeBlock),
+        new OcrTextLayoutOption(OcrTextLayoutMode.None)
+    };
+
+    [ObservableProperty]
+    private string _textLayoutMode = OcrTextLayoutModes.DefaultKey;
+
+    [ObservableProperty]
+    private OcrTextLayoutOption? _selectedTextLayoutOption;
+
+    public string SelectedTextLayoutModeDescription =>
+        SelectedTextLayoutOption?.Description
+        ?? OcrTextLayoutModes.GetDescription(OcrTextLayoutMode.SmartParagraph);
+
+    partial void OnSelectedTextLayoutOptionChanged(OcrTextLayoutOption? value)
+    {
+        OnPropertyChanged(nameof(SelectedTextLayoutModeDescription));
+        if (value is not null && !string.Equals(TextLayoutMode, value.Key, StringComparison.Ordinal))
+        {
+            TextLayoutMode = value.Key;
+            SaveSettings();
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusBadgeText))]
@@ -451,6 +483,12 @@ Console.WriteLine(json);";
         MaxRequestBodyMb = Math.Max(0, s.HttpApiMaxRequestBodyMb);
         EnableTokenAuth = s.HttpApiEnableTokenAuth;
         AllowLocalWithoutToken = s.HttpApiAllowLocalWithoutToken;
+        TextLayoutMode = string.IsNullOrWhiteSpace(s.HttpApi.TextLayoutMode)
+            ? OcrTextLayoutModes.DefaultKey
+            : s.HttpApi.TextLayoutMode;
+        SelectedTextLayoutOption = AvailableTextLayoutModes.FirstOrDefault(o =>
+                                       string.Equals(o.Key, TextLayoutMode, StringComparison.Ordinal))
+                                   ?? AvailableTextLayoutModes[0];
         _isLoadingSettings = false;
 
         _settingsService.SettingsChanged += OnSettingsChanged;
@@ -865,6 +903,9 @@ Console.WriteLine(json);";
         s.HttpApiMaxRequestBodyMb = MaxRequestBodyMb;
         s.HttpApiEnableTokenAuth = EnableTokenAuth;
         s.HttpApiAllowLocalWithoutToken = AllowLocalWithoutToken;
+        s.HttpApi.TextLayoutMode = string.IsNullOrWhiteSpace(TextLayoutMode)
+            ? OcrTextLayoutModes.DefaultKey
+            : TextLayoutMode;
         _settingsService.Save(s);
     }
 

@@ -146,6 +146,26 @@
                         </Grid>
                     </Grid>
 
+                    <!-- 文字排版：HTTP 服务独立配置，与截图 OCR 互不影响 -->
+                    <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                        <TextBlock Grid.Column="0" Text="文字排版:" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox Grid.Column="1"
+                                  ItemsSource="{Binding AvailableTextLayoutModes}"
+                                  SelectedItem="{Binding SelectedTextLayoutOption}"
+                                  HorizontalAlignment="Stretch"
+                                  FontSize="12" Padding="8,3"
+                                  ToolTip.Tip="HTTP 接口专用，与截图 OCR 的设置互不影响；使用同一套排版算法">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding Description}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </Grid>
+                    <TextBlock Text="{Binding SelectedTextLayoutModeDescription}"
+                               FontSize="11" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
                     <!-- 参数说明与提示 -->
                     <TextBlock Text="{Binding MaxRequestBodyHint, StringFormat='💡 端口默认 8080；{0}'}"
                                FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />

@@ -1,10 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
+using Avalonia.VisualTree;
 using ShawMuOCR.Core.Capture;
 using ShawMuOCR.Windows.Win32;
 
@@ -30,6 +36,8 @@ public sealed class ScreenAnnotationStroke
     public Point EndPoint { get; set; }
     public string? Text { get; set; }
     public double FontSize { get; set; } = 22.0;
+    public double TextMaxWidth { get; set; } = double.PositiveInfinity;
+    public TextAlignment TextAlign { get; set; } = TextAlignment.Left;
 }
 
 public partial class RecordingAnnotationWindow : Window
@@ -47,10 +55,34 @@ public partial class RecordingAnnotationWindow : Window
     private bool _isLiveCursorActive;
     private static IntPtr s_overlayHwnd = IntPtr.Zero;
     private TextBox? _inlineTextBox;
+    private readonly InlineTextOutlineControl _textOutline;
     private Point _textInsertPoint;
     // 文字框以鼠标点击点为中心展开；null = 按左上角定位
     private Point? _textCenterAnchor;
     private static readonly FontFamily s_textFontFamily = new("Microsoft YaHei, Segoe UI, sans-serif");
+
+    /// <summary>文字描边的八个方向（单位向量），保证轮廓各向均匀。</summary>
+    private static readonly (double X, double Y)[] s_textOutlineDirections =
+    {
+        (1, 0),
+        (0.70710678, 0.70710678),
+        (0, 1),
+        (-0.70710678, 0.70710678),
+        (-1, 0),
+        (-0.70710678, -0.70710678),
+        (0, -1),
+        (0.70710678, -0.70710678),
+    };
+
+    private static double GetTextOutlineRadius(double fontSize) => Math.Clamp(fontSize * 0.045, 1.0, 2.5);
+
+    private static Color GetTextOutlineColor(Color textColor)
+    {
+        double luminance = (0.2126 * textColor.R + 0.7152 * textColor.G + 0.0722 * textColor.B) / 255.0;
+        return luminance >= 0.55
+            ? Color.FromArgb(200, 0, 0, 0)
+            : Color.FromArgb(200, 255, 255, 255);
+    }
 
     public static bool IsOpen => s_sharedOverlay?.IsVisible == true;
     public static bool CurrentIsClickThrough => s_sharedOverlay?._isClickThrough ?? false;
@@ -61,10 +93,13 @@ public partial class RecordingAnnotationWindow : Window
         InitializeComponent();
 
         _canvas = new AnnotationCanvasControl(this);
+        _textOutline = new InlineTextOutlineControl(this);
         var root = this.FindControl<Panel>("RootPanel");
         if (root != null)
         {
             root.Children.Insert(0, _canvas);
+            // 描边预览层放在已完成笔迹之上、输入框之下：文字填充由 TextBox 绘制，描边垫在它后面
+            root.Children.Insert(1, _textOutline);
         }
         else
         {
@@ -77,6 +112,8 @@ public partial class RecordingAnnotationWindow : Window
             _inlineTextBox.KeyDown += OnInlineTextBoxKeyDown;
             _inlineTextBox.LostFocus += OnInlineTextBoxLostFocus;
             _inlineTextBox.TextChanged += OnInlineTextBoxTextChanged;
+            _inlineTextBox.GotFocus += (_, _) => _textOutline.InvalidateVisual();
+            _inlineTextBox.LayoutUpdated += (_, _) => _textOutline.InvalidateVisual();
         }
 
         Opened += OnOpened;
@@ -120,7 +157,9 @@ public partial class RecordingAnnotationWindow : Window
         // 先按内容算出尺寸，再以点击点为中心定位（框围绕光标向四周展开）
         AdjustInlineTextBoxSize();
         _inlineTextBox.IsVisible = true;
+        _textOutline.IsVisible = true;
         _inlineTextBox.Focus();
+        _textOutline.InvalidateVisual();
     }
 
     public void CommitInlineText()
@@ -129,20 +168,29 @@ public partial class RecordingAnnotationWindow : Window
 
         string text = (_inlineTextBox.Text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd();
         Point? centerAnchor = _textCenterAnchor;
+
+        // 输入时的可见位置就是最终位置：直接取 TextBox 内部 TextLayout 的原点与行宽，
+        // 提交后不再用另一套估算重新摆字，避免文字跳一下。
+        Point startPoint = _textInsertPoint;
+        double textMaxWidth = double.PositiveInfinity;
+        TextAlignment textAlign = TextAlignment.Left;
+        bool pinnedToLiveLayout = _textOutline.TryGetCommittedTextLayout(
+            out startPoint, out textMaxWidth, out textAlign);
+
         _inlineTextBox.IsVisible = false;
+        _textOutline.IsVisible = false;
         _textCenterAnchor = null;
 
         if (!string.IsNullOrWhiteSpace(text))
         {
-            var startPoint = _textInsertPoint;
-            if (centerAnchor is Point anchor)
+            if (!pinnedToLiveLayout && centerAnchor is Point anchor)
             {
-                // 用与 DrawText 完全相同的字体度量，把整块文字围绕点击点居中
+                // 极端回退：取不到 TextBox 内部布局时，仍按字体度量围绕点击点居中
                 var fontWeight = _currentStrokeWidth <= 2.5 ? FontWeight.Normal : FontWeight.SemiBold;
                 var typeface = new Typeface(s_textFontFamily, FontStyle.Normal, fontWeight);
                 var probe = new FormattedText(
                     text,
-                    System.Globalization.CultureInfo.CurrentCulture,
+                    CultureInfo.CurrentCulture,
                     FlowDirection.LeftToRight,
                     typeface,
                     _inlineTextBox.FontSize,
@@ -158,7 +206,9 @@ public partial class RecordingAnnotationWindow : Window
                 StartPoint = startPoint,
                 EndPoint = startPoint,
                 Text = text,
-                FontSize = _inlineTextBox.FontSize
+                FontSize = _inlineTextBox.FontSize,
+                TextMaxWidth = textMaxWidth,
+                TextAlign = textAlign
             };
             _canvas.AddStroke(stroke);
         }
@@ -216,6 +266,7 @@ public partial class RecordingAnnotationWindow : Window
     private void OnInlineTextBoxTextChanged(object? sender, TextChangedEventArgs e)
     {
         AdjustInlineTextBoxSize();
+        _textOutline.InvalidateVisual();
     }
 
     private void OnInlineTextBoxLostFocus(object? sender, RoutedEventArgs e)
@@ -664,6 +715,7 @@ public partial class RecordingAnnotationWindow : Window
         {
             s_sharedOverlay._inlineTextBox.FontSize = s_sharedOverlay._currentFontSize;
             s_sharedOverlay.AdjustInlineTextBoxSize();
+            s_sharedOverlay._textOutline.InvalidateVisual();
         }
     }
 
@@ -676,6 +728,7 @@ public partial class RecordingAnnotationWindow : Window
             var brush = new SolidColorBrush(color);
             s_sharedOverlay._inlineTextBox.Foreground = brush;
             s_sharedOverlay._inlineTextBox.CaretBrush = brush;
+            s_sharedOverlay._textOutline.InvalidateVisual();
         }
     }
 
@@ -683,6 +736,13 @@ public partial class RecordingAnnotationWindow : Window
     {
         if (s_sharedOverlay == null) return;
         s_sharedOverlay._currentStrokeWidth = Math.Clamp(width, 1.0, 32.0);
+        if (s_sharedOverlay._inlineTextBox != null && s_sharedOverlay._inlineTextBox.IsVisible)
+        {
+            s_sharedOverlay._inlineTextBox.FontWeight =
+                s_sharedOverlay._currentStrokeWidth <= 2.5 ? FontWeight.Normal : FontWeight.SemiBold;
+            s_sharedOverlay.AdjustInlineTextBoxSize();
+            s_sharedOverlay._textOutline.InvalidateVisual();
+        }
     }
 
     public static void SetClickThrough(bool clickThrough)
@@ -1276,27 +1336,67 @@ public partial class RecordingAnnotationWindow : Window
             var fontWeight = stroke.StrokeWidth <= 2.5 ? FontWeight.Normal : FontWeight.SemiBold;
             var typeface = new Typeface(s_fontFamily, FontStyle.Normal, fontWeight);
 
-            // 绘制半透明黑底微阴影，确保在任何复杂桌面或纯白网页背景上均极度清晰可辨
-            var shadowBrush = new SolidColorBrush(Color.FromArgb(160, 0, 0, 0));
-            var shadowText = new FormattedText(
-                stroke.Text,
-                System.Globalization.CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight,
-                typeface,
-                fontSize,
-                shadowBrush);
-
+            // 八向描边代替投影：不产生偏移阴影，同时保留任意背景上的可读性。
+            // 浅色文字用深色描边，深色文字用浅色描边，避免描边在同色背景上消失。
+            double outlineRadius = GetTextOutlineRadius(fontSize);
+            var outlineBrush = new SolidColorBrush(GetTextOutlineColor(stroke.Color));
             var mainBrush = new SolidColorBrush(stroke.Color);
-            var mainText = new FormattedText(
+            double maxWidth = !double.IsInfinity(stroke.TextMaxWidth) && stroke.TextMaxWidth > 0
+                ? stroke.TextMaxWidth
+                : double.PositiveInfinity;
+
+            // 与内联编辑时的 TextBox 使用同一套 TextLayout 参数（NoWrap + 相同行宽/对齐），
+            // 输入层与提交后的笔迹不会因换行策略不同而错位。
+            // 注意：TextRunCache 只按文本起始索引缓存字形、不区分前景色，两个 TextLayout 绝不能共用，
+            // 否则填充层会复用描边层的画刷，提交后文字会整段变成描边色。一次性绘制直接用独立缓存（null）。
+            using var outlineText = new TextLayout(
                 stroke.Text,
-                System.Globalization.CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight,
                 typeface,
                 fontSize,
-                mainBrush);
+                outlineBrush,
+                stroke.TextAlign,
+                TextWrapping.NoWrap,
+                null,
+                null,
+                FlowDirection.LeftToRight,
+                maxWidth,
+                double.PositiveInfinity,
+                double.NaN,
+                0,
+                0,
+                null,
+                null,
+                null);
 
-            context.DrawText(shadowText, new Point(stroke.StartPoint.X + 1.2, stroke.StartPoint.Y + 1.2));
-            context.DrawText(mainText, stroke.StartPoint);
+            using var mainText = new TextLayout(
+                stroke.Text,
+                typeface,
+                fontSize,
+                mainBrush,
+                stroke.TextAlign,
+                TextWrapping.NoWrap,
+                null,
+                null,
+                FlowDirection.LeftToRight,
+                maxWidth,
+                double.PositiveInfinity,
+                double.NaN,
+                0,
+                0,
+                null,
+                null,
+                null);
+
+            foreach (var direction in s_textOutlineDirections)
+            {
+                outlineText.Draw(
+                    context,
+                    new Point(
+                        stroke.StartPoint.X + direction.X * outlineRadius,
+                        stroke.StartPoint.Y + direction.Y * outlineRadius));
+            }
+
+            mainText.Draw(context, stroke.StartPoint);
         }
 
         private static void DrawPen(DrawingContext context, Pen pen, IReadOnlyList<Point> points)
@@ -1375,6 +1475,219 @@ public partial class RecordingAnnotationWindow : Window
             if (rx < 1 && ry < 1) return;
 
             context.DrawEllipse(null, pen, new Point(cx, cy), rx, ry);
+        }
+    }
+
+    /// <summary>
+    /// 内联文字输入时的描边预览层。垫在 TextBox 下方、已完成笔迹上方：
+    /// TextBox 仍负责光标、选区与输入法，这里只用它真实的 TextLayout 位置绘制八向描边，
+    /// 让输入中的文字与提交后的效果一致（编辑框本身透明，不产生额外底色/边框）。
+    /// </summary>
+    private sealed class InlineTextOutlineControl : Control
+    {
+        private readonly RecordingAnnotationWindow _owner;
+        private TextPresenter? _presenter;
+
+        public InlineTextOutlineControl(RecordingAnnotationWindow owner)
+        {
+            _owner = owner;
+            IsHitTestVisible = false;
+            IsVisible = false;
+        }
+
+        /// <summary>取提交后应沿用的文字原点与行布局，保证输入层与最终笔迹完全重合。</summary>
+        public bool TryGetCommittedTextLayout(out Point origin, out double maxWidth, out TextAlignment textAlign)
+        {
+            origin = default;
+            maxWidth = double.PositiveInfinity;
+            textAlign = TextAlignment.Left;
+
+            var textBox = _owner._inlineTextBox;
+            if (textBox == null || !textBox.IsVisible)
+            {
+                return false;
+            }
+
+            EnsurePresenter();
+            if (_presenter == null)
+            {
+                return false;
+            }
+
+            var layout = _presenter.TextLayout;
+            var translated = _presenter.TranslatePoint(new Point(0, 0), _owner._canvas);
+            if (translated is not Point position)
+            {
+                return false;
+            }
+
+            origin = new Point(position.X, position.Y + GetTextTop(_presenter, layout));
+            maxWidth = layout.MaxWidth;
+            textAlign = _presenter.TextAlignment;
+            return true;
+        }
+
+        public override void Render(DrawingContext context)
+        {
+            base.Render(context);
+
+            if (!IsVisible)
+            {
+                return;
+            }
+
+            var textBox = _owner._inlineTextBox;
+            if (textBox == null || !textBox.IsVisible)
+            {
+                return;
+            }
+
+            // 先还原编辑框原来的深色底与蓝色描边，再在其上绘制文字描边；
+            // TextBox 本身透明，文字填充/光标仍由它绘制，因此层级是 底色 → 描边 → 文字。
+            DrawChrome(context, textBox);
+
+            EnsurePresenter();
+            var presenter = _presenter;
+            if (presenter == null)
+            {
+                return;
+            }
+
+            var layout = presenter.TextLayout;
+            var translated = presenter.TranslatePoint(new Point(0, 0), this);
+            if (translated is not Point position)
+            {
+                return;
+            }
+
+            string text = GetDisplayText(presenter);
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            var typeface = new Typeface(
+                presenter.FontFamily,
+                presenter.FontStyle,
+                presenter.FontWeight,
+                presenter.FontStretch,
+                presenter.FontVariations);
+
+            // 直接沿用 TextBox 内部的排版参数，使描边与文字填充逐行同基线、同字距。
+            using var outline = new TextLayout(
+                text,
+                typeface,
+                presenter.FontSize,
+                new SolidColorBrush(GetTextOutlineColor(_owner._currentColor)),
+                presenter.TextAlignment,
+                presenter.TextWrapping,
+                null,
+                null,
+                presenter.FlowDirection,
+                layout.MaxWidth,
+                layout.MaxHeight,
+                layout.LineHeight,
+                layout.LetterSpacing,
+                0,
+                presenter.FontFeatures,
+                null,
+                null);
+
+            double top = GetTextTop(presenter, layout);
+            double radius = GetTextOutlineRadius(presenter.FontSize);
+
+            foreach (var direction in s_textOutlineDirections)
+            {
+                outline.Draw(
+                    context,
+                    new Point(
+                        position.X + direction.X * radius,
+                        position.Y + top + direction.Y * radius));
+            }
+        }
+
+        private void DrawChrome(DrawingContext context, TextBox textBox)
+        {
+            var position = textBox.TranslatePoint(new Point(0, 0), this);
+            if (position is not Point origin)
+            {
+                return;
+            }
+
+            var size = textBox.Bounds.Size;
+            if (size.Width <= 0 || size.Height <= 0)
+            {
+                return;
+            }
+
+            // 原编辑框配色：基础态 #35000000 / #CC40A9FF，聚焦态 #45000000 / #FF40A9FF。
+            bool focused = textBox.IsFocused;
+            var background = new SolidColorBrush(focused
+                ? Color.FromArgb(0x45, 0, 0, 0)
+                : Color.FromArgb(0x35, 0, 0, 0));
+            var border = new SolidColorBrush(focused
+                ? Color.FromArgb(0xFF, 0x40, 0xA9, 0xFF)
+                : Color.FromArgb(0xCC, 0x40, 0xA9, 0xFF));
+            double thickness = focused ? 1.5 : 1.0;
+
+            context.DrawRectangle(background, new Pen(border, thickness), new Rect(origin, size), 3, 3);
+        }
+
+        private void EnsurePresenter()
+        {
+            if (_presenter != null)
+            {
+                return;
+            }
+
+            var textBox = _owner._inlineTextBox;
+            if (textBox == null)
+            {
+                return;
+            }
+
+            _presenter = textBox.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault();
+            if (_presenter != null)
+            {
+                _presenter.PropertyChanged += OnPresenterPropertyChanged;
+            }
+        }
+
+        private void OnPresenterPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            // 输入法组合串不属于 TextBox.Text，TextChanged 不会触发；单独跟着 PreeditText 刷新。
+            if (e.Property == TextPresenter.PreeditTextProperty || e.Property == TextPresenter.CaretIndexProperty)
+            {
+                InvalidateVisual();
+            }
+        }
+
+        private static string GetDisplayText(TextPresenter presenter)
+        {
+            string text = presenter.Text ?? string.Empty;
+            string? preedit = presenter.PreeditText;
+            if (string.IsNullOrEmpty(preedit))
+            {
+                return text;
+            }
+
+            int caret = Math.Clamp(presenter.CaretIndex, 0, text.Length);
+            return text[..caret] + preedit + text[caret..];
+        }
+
+        private static double GetTextTop(TextPresenter presenter, TextLayout layout)
+        {
+            if (presenter.Bounds.Height >= layout.Height)
+            {
+                return 0;
+            }
+
+            return presenter.VerticalAlignment switch
+            {
+                VerticalAlignment.Center => (presenter.Bounds.Height - layout.Height) / 2,
+                VerticalAlignment.Bottom => presenter.Bounds.Height - layout.Height,
+                _ => 0,
+            };
         }
     }
 }

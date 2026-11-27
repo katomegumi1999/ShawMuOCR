@@ -389,6 +389,29 @@ Release AOT 实测（本机，含自定义背景图）：
    `LongScreenshotStitcherTests.Constructor_ClampsMaxHeightIntoSupportedRange`、
    `SettingsAutoSaveTests.SettingsViewModel_LongScreenshotMaxHeight_*`。
 
+### 3.16 录屏文字标注：输入期必须就是最终效果
+
+1. **Avalonia 的 TextBox 不能给文字描边**。不要给它加阴影/底色来"模拟"，也不要试图用
+   `FormattedText` 在输入框上方再画一层（偏移文字会盖住填充）。正确做法：
+   `InlineTextBox` 自身保持透明、只负责光标/选区/输入法/文字填充；编辑框原来的深色半透明底
+   （聚焦 `#45000000` / 基础 `#35000000`）和蓝色描边（聚焦 `#FF40A9FF` / 基础 `#CC40A9FF`，圆角 3）
+   由 `InlineTextOutlineControl` 按原配色在描边之前绘制，视觉上与原编辑框一致。
+   八向描边再画在底色之上。层级必须是
+   `已完成笔迹 → 编辑框底色/描边 → 文字描边预览 → OverlayCanvas(TextBox)`；
+   不要把底色放回 TextBox 的模板 Border，否则会挡在描边预览之上。
+2. **预览与提交共用 TextBox 的真实排版**。预览直接取
+   `TextPresenter.TextLayout` 的 `MaxWidth/MaxHeight/LineHeight/LetterSpacing/TextAlignment`；
+   提交时把 `TextPresenter` 原点与这些参数一起存进 `ScreenAnnotationStroke`，
+   禁止再回到"用 FormattedText 估算宽度、围绕点击点重新居中"的老路 —— 那会让文字在回车瞬间跳一下。
+3. **提交绘制用 `TextLayout + TextWrapping.NoWrap`，不要用 FormattedText 设宽度**：
+   `FormattedText` 的默认换行是 `WrapWithOverflow`，一旦给它有限 `MaxTextWidth` 就会折行，
+   与 TextBox 的 `NoWrap` 不一致。文字描边与填充各建一个 `TextLayout`，八向偏移后先描边、后填充。
+   **两个 `TextLayout` 绝不能共用 `TextRunCache`**：该缓存只按文本起始索引缓存已排版字形，不区分前景色，
+   共用会让填充层复用描边层的白色画刷，表现为提交后整段文字变成描边色（一次性绘制直接传 `null` 即可）。
+4. **输入法组合串不在 `TextBox.Text` 里**，`TextChanged` 不会触发。描边层需监听
+   `TextPresenter.PreeditTextProperty` 并主动失效，否则中文输入法拼音阶段没有描边预览。
+   该行为只能靠手动输入中文验证（现有测试套件不覆盖 UI 渲染）。
+
 ---
 
 ## 4. 常用构建与验证命令

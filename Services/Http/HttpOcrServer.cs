@@ -152,9 +152,11 @@ public sealed class HttpOcrServer : IDisposable
         _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         _logger = logger;
 
-        // 外部调用方拿到的文本必须和本机截图 / 批量完全一致，因此共用同一份排版设置
+        // 复用同一个排版实现，但读 HTTP 服务自己的配置：外部调用方常需要机器可读的稳定格式，
+        // 与本机截图的阅读体验诉求不同。引擎内部的 sorter 绑定截图配置，
+        // 因此返回文本时显式用本类的 _textSorter 重排。
         _textSorter = new DefaultOcrTextSorter(
-            () => OcrTextLayoutModes.Parse(settingsService.Current.Ocr.TextLayoutMode));
+            () => OcrTextLayoutModes.Parse(settingsService.Current.HttpApi.TextLayoutMode));
     }
 
     /// <summary>
@@ -883,8 +885,10 @@ public sealed class HttpOcrServer : IDisposable
             return (500, ocrResult?.ErrorMessage ?? "识别失败");
         }
 
-        string formattedText = splitColumns && ocrResult.Blocks.Count > 0
-            ? _textSorter.SortAndFormat(ocrResult.Blocks, separateColumns: true)
+        // 有检测框就用 HTTP 自己的 sorter 重排（splitColumns 由请求参数决定），
+        // 避免退回引擎内绑定截图配置的 Text。
+        string formattedText = ocrResult.Blocks.Count > 0
+            ? _textSorter.SortAndFormat(ocrResult.Blocks, separateColumns: splitColumns)
             : (ocrResult.Text ?? string.Empty);
 
         var blockDtos = new List<HttpOcrBlockDto>(ocrResult.Blocks.Count);

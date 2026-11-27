@@ -48,6 +48,15 @@ public sealed class PdfConvertOptions
 }
 
 /// <summary>
+/// PDF 压缩结果
+/// </summary>
+public readonly record struct PdfCompressResult(
+    string OutputPath,
+    long SourceBytes,
+    long OutputBytes,
+    bool KeptOriginal);
+
+/// <summary>
 /// PDF 转换与压缩服务（复用 PdfPig 栅格化管线与 SkiaSharp 原生 PDF 编码管线）
 /// </summary>
 public static class PdfConversionService
@@ -278,9 +287,11 @@ public static class PdfConversionService
     }
 
     /// <summary>
-    /// PDF 压缩：栅格化重采样并以优化质量重建 PDF
+    /// PDF 压缩：扫描件按质量重采样重建；文字/矢量型 PDF 不做栅格化（栅格化会丢失文字层，
+    /// 而且整页变位图后往往比原文件更大），改为保留原始页面结构。
+    /// 最后统一做体积兜底：输出不小于原文件时直接回退为原文件，保证“压缩结果永远不会更大”。
     /// </summary>
-    public static async Task CompressPdfAsync(
+    public static async Task<PdfCompressResult> CompressPdfAsync(
         string sourcePdfPath,
         PdfConvertOptions options,
         IProgress<ToolTaskProgress>? progress = null,
@@ -289,7 +300,7 @@ public static class PdfConversionService
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePdfPath);
         ArgumentNullException.ThrowIfNull(options);
 
-        await Task.Run(() =>
+        return await Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -303,41 +314,215 @@ public static class PdfConversionService
 
             string outPdfPath = ToolOutputNamingHelper.ResolveOutputPath(sourcePdfPath, ".pdf", compressConfig);
 
-            using var document = PdfDocument.Open(sourcePdfPath);
-            int pageCount = document.NumberOfPages;
-            if (pageCount == 0) return;
-
-            using var outStream = File.Create(outPdfPath);
-            using var pdfDoc = SKDocument.CreatePdf(outStream);
-
-            for (int pageNum = 1; pageNum <= pageCount; pageNum++)
+            bool imageBased;
+            int pageCount;
+            using (var document = PdfDocument.Open(sourcePdfPath))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var rendered = PdfPageRenderer.TryRenderPage(document, pageNum, out string? _);
-                if (rendered != null && !rendered.IsNull)
+                pageCount = document.NumberOfPages;
+                if (pageCount == 0)
                 {
-                    using (rendered)
-                    {
-                        using var canvas = pdfDoc.BeginPage(rendered.Width, rendered.Height);
-                        canvas.DrawBitmap(rendered, 0, 0, SKSamplingOptions.Default);
-                        pdfDoc.EndPage();
-                    }
+                    return new PdfCompressResult(outPdfPath, 0, 0, true);
                 }
+                imageBased = IsScannedImagePdf(document);
+            }
+
+            if (imageBased)
+            {
+                CompressScannedPdf(sourcePdfPath, outPdfPath, pageCount, options, progress, cancellationToken);
+            }
+            else
+            {
+                RebuildWithoutRasterizing(sourcePdfPath, outPdfPath, pageCount, progress, cancellationToken);
+            }
+
+            // 体积兜底：压缩结果不小于原文件时，直接输出原文件内容。
+            // 这样“PDF 瘦身压缩”永远不会产出比原文件更大的文件。
+            long sourceLength = new FileInfo(sourcePdfPath).Length;
+            long outputLength = File.Exists(outPdfPath) ? new FileInfo(outPdfPath).Length : 0;
+            bool keptOriginal = false;
+
+            if (!PathsEqual(sourcePdfPath, outPdfPath) && outputLength >= sourceLength)
+            {
+                if (File.Exists(outPdfPath))
+                {
+                    File.Delete(outPdfPath);
+                }
+                File.Copy(sourcePdfPath, outPdfPath, overwrite: true);
+                keptOriginal = true;
 
                 progress?.Report(new ToolTaskProgress
                 {
-                    CurrentIndex = pageNum,
+                    CurrentIndex = pageCount,
                     TotalCount = pageCount,
                     CurrentFileName = Path.GetFileName(sourcePdfPath),
-                    StatusText = $"正在压缩第 {pageNum} / {pageCount} 页...",
+                    StatusText = $"该 PDF 已接近最优体积（{FormatSize(sourceLength)}），已保留原文件",
                     IsSuccess = true
                 });
             }
 
-            pdfDoc.Close();
+            return new PdfCompressResult(outPdfPath, sourceLength, new FileInfo(outPdfPath).Length, keptOriginal);
         }, cancellationToken);
     }
+
+    /// <summary>
+    /// 是否为「扫描件型」PDF：每一页都存在覆盖页面大半面积的整页位图。
+    /// 只有这类 PDF 才适合栅格化重采样压缩；纯文字/矢量 PDF 栅格化后通常会变大且丢失文字。
+    /// </summary>
+    private static bool IsScannedImagePdf(PdfDocument document)
+    {
+        try
+        {
+            int pageCount = document.NumberOfPages;
+            if (pageCount == 0) return false;
+
+            for (int pageNum = 1; pageNum <= pageCount; pageNum++)
+            {
+                var page = document.GetPage(pageNum);
+                double pageArea = Math.Abs(page.Width * page.Height);
+                if (pageArea <= 0) return false;
+
+                bool hasFullPageImage = false;
+                foreach (var image in page.GetImages())
+                {
+                    var bounds = image.BoundingBox;
+                    double width = Math.Abs(bounds.Right - bounds.Left);
+                    double height = Math.Abs(bounds.Top - bounds.Bottom);
+                    if (width * height >= pageArea * 0.5)
+                    {
+                        hasFullPageImage = true;
+                        break;
+                    }
+                }
+
+                if (!hasFullPageImage) return false;
+            }
+
+            return true;
+        }
+        catch
+        {
+            // 解析异常时按非扫描件处理，走保结构路径更安全
+            return false;
+        }
+    }
+
+    /// <summary>扫描件压缩：逐页栅格化后以 JPEG 编码内嵌，显著减小位图页体积。</summary>
+    private static void CompressScannedPdf(
+        string sourcePdfPath,
+        string outPdfPath,
+        int pageCount,
+        PdfConvertOptions options,
+        IProgress<ToolTaskProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        int quality = Math.Clamp(options.Quality, 1, 100);
+
+        using var document = PdfDocument.Open(sourcePdfPath);
+        using var outStream = File.Create(outPdfPath);
+        using var pdfDoc = SKDocument.CreatePdf(outStream);
+
+        for (int pageNum = 1; pageNum <= pageCount; pageNum++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var rendered = PdfPageRenderer.TryRenderPage(document, pageNum, out string? _);
+            if (rendered != null && !rendered.IsNull)
+            {
+                using (rendered)
+                {
+                    using var bitmapImage = SKImage.FromBitmap(rendered);
+                    using var jpegData = bitmapImage.Encode(SKEncodedImageFormat.Jpeg, quality);
+
+                    using var canvas = pdfDoc.BeginPage(rendered.Width, rendered.Height);
+                    if (jpegData != null && jpegData.Size > 0)
+                    {
+                        // 用 JPEG 编码后的图像绘制，Skia 的 PDF 后端可以直接以 DCTDecode 内嵌，
+                        // 避免位图被无损编码重新膨胀；质量滑块在这里才真正生效。
+                        using var jpegImage = SKImage.FromEncodedData(jpegData);
+                        if (jpegImage != null)
+                        {
+                            canvas.DrawImage(jpegImage, 0, 0, SKSamplingOptions.Default);
+                        }
+                        else
+                        {
+                            canvas.DrawImage(bitmapImage, 0, 0, SKSamplingOptions.Default);
+                        }
+                    }
+                    else
+                    {
+                        canvas.DrawImage(bitmapImage, 0, 0, SKSamplingOptions.Default);
+                    }
+                    pdfDoc.EndPage();
+                }
+            }
+
+            progress?.Report(new ToolTaskProgress
+            {
+                CurrentIndex = pageNum,
+                TotalCount = pageCount,
+                CurrentFileName = Path.GetFileName(sourcePdfPath),
+                StatusText = $"正在压缩第 {pageNum} / {pageCount} 页...",
+                IsSuccess = true
+            });
+        }
+
+        pdfDoc.Close();
+    }
+
+    /// <summary>
+    /// 文字/矢量 PDF 的“压缩”：不做栅格化，仅按页重建文档结构（零图像重编码），
+    /// 有机会丢弃无用对象；若最终未变小，外层会回退为原文件。
+    /// </summary>
+    private static void RebuildWithoutRasterizing(
+        string sourcePdfPath,
+        string outPdfPath,
+        int pageCount,
+        IProgress<ToolTaskProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+            using (var sourceDocument = PdfDocument.Open(sourcePdfPath))
+            {
+                for (int pageNum = 1; pageNum <= pageCount; pageNum++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    builder.AddPage(sourceDocument, pageNum);
+
+                    progress?.Report(new ToolTaskProgress
+                    {
+                        CurrentIndex = pageNum,
+                        TotalCount = pageCount,
+                        CurrentFileName = Path.GetFileName(sourcePdfPath),
+                        StatusText = $"正在优化第 {pageNum} / {pageCount} 页（保留文字与矢量）...",
+                        IsSuccess = true
+                    });
+                }
+            }
+
+            File.WriteAllBytes(outPdfPath, builder.Build());
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            // 结构重建失败（加密、特殊字体等）时退回原文件，保证任务仍然成功且体积不变
+            File.Copy(sourcePdfPath, outPdfPath, overwrite: true);
+        }
+    }
+
+    private static bool PathsEqual(string first, string second)
+        => string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase);
+
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        >= 1024 * 1024 => $"{bytes / 1024.0 / 1024.0:F2} MB",
+        >= 1024 => $"{bytes / 1024.0:F1} KB",
+        _ => $"{bytes} B"
+    };
 
     /// <summary>
     /// 将指定的 PDF 文件按页数间隔切片拆分为多个独立的 PDF 分卷文件（零图像重编码，保持原始矢量排版）

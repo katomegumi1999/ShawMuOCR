@@ -12,35 +12,35 @@
         WindowStartupLocation="Manual">
 
     <Window.Styles>
-        <!-- 画布内联文字输入框样式 (完全复用截图标注同款样式与配色规范) -->
-        <Style Selector="TextBox#InlineTextBox">
-            <Setter Property="Background" Value="#35000000" />
-            <Setter Property="BorderBrush" Value="#CC40A9FF" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="3" />
-        </Style>
+        <!-- 编辑框的深色半透明底和蓝色描边由预览层按原配色绘制；TextBox 自身必须透明，
+             否则模板 Border 会盖在预览层之上，把输入中的文字描边挡住 -->
         <Style Selector="TextBox#InlineTextBox /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="#35000000" />
-            <Setter Property="BorderBrush" Value="#CC40A9FF" />
-            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector="TextBox#InlineTextBox:focus /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="#45000000" />
-            <Setter Property="BorderBrush" Value="#FF40A9FF" />
-            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="TextBox#InlineTextBox:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
     </Window.Styles>
 
     <Panel Name="RootPanel" Background="Transparent">
         <Canvas Name="OverlayCanvas" IsHitTestVisible="True">
+            <!-- 只负责光标/输入法与文字填充；编辑框底色/描边由预览层绘制，保证描边位于底色之上、文字之下 -->
             <TextBox Name="InlineTextBox"
                      IsVisible="False"
                      AcceptsReturn="True"
                      TextWrapping="NoWrap"
-                     Background="#35000000"
-                     BorderBrush="#CC40A9FF"
-                     BorderThickness="1"
-                     CornerRadius="3"
+                     Background="Transparent"
+                     BorderBrush="Transparent"
+                     BorderThickness="0"
                      Padding="3,2"
                      MinWidth="40"
                      MinHeight="26"

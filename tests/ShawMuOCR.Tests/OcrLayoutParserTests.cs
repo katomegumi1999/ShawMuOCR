@@ -81,6 +81,54 @@ public class OcrLayoutParserTests
     }
 
     [Fact]
+    public void SmartParagraph_KeepsConsecutiveUiLabelsOnSeparateLines()
+    {
+        // 表单界面的三个标签：左右边缘完全对齐、行距很小，纯几何判据会说「同段」。
+        // 它们都不是句子（无句末标点），必须各占一行。
+        var blocks = new[]
+        {
+            Block("用户名/手机号", 10, 0, 150, 20),
+            Block("登录密码", 10, 24, 150, 44),
+            Block("请输入验证码", 10, 48, 150, 68)
+        };
+
+        string result = Format(OcrTextLayoutMode.SmartParagraph, blocks);
+
+        Assert.Equal("用户名/手机号\n登录密码\n请输入验证码", result);
+    }
+
+    [Fact]
+    public void SmartParagraph_OrphanMergeDoesNotGlueUiLabelsBackTogether()
+    {
+        // 右边界差较大，几何阶段已经切成三个单行列；孤行归并阶段不得再把它们粘回去。
+        var blocks = new[]
+        {
+            Block("用户名/手机号", 10, 0, 150, 20),
+            Block("登录密码", 10, 24, 90, 44),
+            Block("请输入验证码", 10, 48, 130, 68)
+        };
+
+        string result = Format(OcrTextLayoutMode.SmartParagraph, blocks);
+
+        Assert.Equal("用户名/手机号\n登录密码\n请输入验证码", result);
+    }
+
+    [Fact]
+    public void SmartParagraph_ShortLastLineStillMergesIntoLongWrappedLine()
+    {
+        // 短行判定不能误伤正常段落的末行：上一行很长，只有末行短 → 仍属同段。
+        var blocks = new[]
+        {
+            Block("这是一段被排版切成两行的正文内容比较长", 10, 0, 400, 20),
+            Block("后面只剩一点。", 10, 24, 150, 44)
+        };
+
+        string result = Format(OcrTextLayoutMode.SmartParagraph, blocks);
+
+        Assert.Equal("这是一段被排版切成两行的正文内容比较长后面只剩一点。", result);
+    }
+
+    [Fact]
     public void SmartParagraph_BreaksOnNewIndent()
     {
         var blocks = new[]
@@ -191,6 +239,78 @@ public class OcrLayoutParserTests
         Assert.Equal("第一行第二行第三行", result);
     }
 
+    // ==================================================================
+    // 无处理（原样输出）
+    // ==================================================================
+
+    [Fact]
+    public void None_PreservesEngineOrderAndLeadingSpaces()
+    {
+        // 数组顺序故意是「第二行在前」，且第一块带四个前导空格。
+        // 原样模式的语义就是两者都不动 —— 不排序、不 Trim。
+        var blocks = new[]
+        {
+            Block("    return 1;", 30, 24, 200, 44),
+            Block("if (x) {", 10, 0, 200, 20)
+        };
+
+        string result = OcrLayoutParser.Format(blocks, OcrTextLayoutMode.None);
+
+        Assert.Equal("    return 1;\nif (x) {", result);
+    }
+
+    [Fact]
+    public void None_DoesNotMergeSameLineBlocks()
+    {
+        // 同一行的两个块在「无」模式下仍是两行：不聚行、不拼接
+        var blocks = new[]
+        {
+            Block("左边", 10, 0, 100, 20),
+            Block("右边", 110, 0, 200, 20)
+        };
+
+        string result = OcrLayoutParser.Format(blocks, OcrTextLayoutMode.None);
+
+        Assert.Equal("左边\n右边", result);
+    }
+
+    [Fact]
+    public void None_KeepsWhitespaceOnlyBlockButDropsEmptyOne()
+    {
+        // 空串没有任何信息，跳过；纯空格块本身可能就是缩进，必须保留
+        var blocks = new[]
+        {
+            Block("第一行", 10, 0, 100, 20),
+            Block(string.Empty, 10, 24, 100, 44),
+            Block("    ", 10, 48, 100, 68),
+            Block("第二行", 10, 72, 100, 92)
+        };
+
+        string result = OcrLayoutParser.Format(blocks, OcrTextLayoutMode.None);
+
+        Assert.Equal("第一行\n    \n第二行", result);
+    }
+
+    [Theory]
+    [InlineData(OcrTextLayoutMode.SmartParagraph)]
+    [InlineData(OcrTextLayoutMode.PreserveLines)]
+    [InlineData(OcrTextLayoutMode.SingleLine)]
+    [InlineData(OcrTextLayoutMode.CodeBlock)]
+    [InlineData(OcrTextLayoutMode.None)]
+    public void LayoutModeKey_RoundTripsThroughSettingsString(OcrTextLayoutMode mode)
+    {
+        // 键名一旦改名，老用户的配置会静默回退到默认值，这条测试守着持久化契约
+        Assert.Equal(mode, OcrTextLayoutModes.Parse(OcrTextLayoutModes.ToKey(mode)));
+    }
+
+    [Fact]
+    public void LayoutModeKey_UnknownValueFallsBackToDefault()
+    {
+        Assert.Equal(OcrTextLayoutMode.SmartParagraph, OcrTextLayoutModes.Parse(null));
+        Assert.Equal(OcrTextLayoutMode.SmartParagraph, OcrTextLayoutModes.Parse(""));
+        Assert.Equal(OcrTextLayoutMode.SmartParagraph, OcrTextLayoutModes.Parse("这不是一个模式"));
+    }
+
     [Fact]
     public void CodeBlock_KeepsEveryVisualLine()
     {
@@ -203,6 +323,58 @@ public class OcrLayoutParserTests
         string result = Format(OcrTextLayoutMode.CodeBlock, blocks);
 
         Assert.Equal("这是独立的一句话。\n这是另一句话。", result);
+    }
+
+    [Fact]
+    public void SmartParagraph_DetectsCodeAndKeepsIndent()
+    {
+        // 阶梯缩进（10 / 30 / 50）+ 右边界散乱 + 半角符号密集 → 智能分段应自动改走代码段处理，
+        // 而不是把四行合并成一段「public void Foo() { if (x) return; Bar(); }」
+        var blocks = new[]
+        {
+            Block("public void Foo()", 10, 0, 200, 20),
+            Block("{ if (x) return;", 30, 24, 260, 44),
+            Block("Bar();", 50, 48, 300, 68),
+            Block("}", 30, 72, 240, 92)
+        };
+
+        string result = Format(OcrTextLayoutMode.SmartParagraph, blocks);
+
+        Assert.Equal("public void Foo()\n  { if (x) return;\n    Bar();\n  }", result);
+    }
+
+    [Fact]
+    public void SmartParagraph_DoesNotTreatProseAsCode()
+    {
+        // 左边界只有一个层级，缺了代码的阶梯缩进特征
+        var blocks = new[]
+        {
+            Block("这是一段普通的正文，", 10, 0, 400, 20),
+            Block("它的左右边缘都对齐，", 10, 24, 400, 44),
+            Block("会被合并成一段。", 10, 48, 200, 68)
+        };
+
+        string result = Format(OcrTextLayoutMode.SmartParagraph, blocks);
+
+        Assert.Equal("这是一段普通的正文，它的左右边缘都对齐，会被合并成一段。", result);
+    }
+
+    [Fact]
+    public void SmartParagraph_DoesNotTreatIndentedParagraphAsCode()
+    {
+        // 中文首行缩进只产生两个左边界层级（10 / 50），达不到代码判据的三层
+        var blocks = new[]
+        {
+            Block("第一段内容", 10, 0, 400, 20),
+            Block("第二段缩进开头", 50, 24, 400, 44),
+            Block("又回到左边", 10, 48, 400, 68),
+            Block("继续写下去。", 10, 72, 400, 92)
+        };
+
+        string result = Format(OcrTextLayoutMode.SmartParagraph, blocks);
+
+        Assert.DoesNotContain("    ", result);
+        Assert.Contains('\n', result);
     }
 
     [Fact]

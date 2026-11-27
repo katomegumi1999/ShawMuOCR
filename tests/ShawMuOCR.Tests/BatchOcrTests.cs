@@ -444,6 +444,7 @@ public class BatchOcrTests
             batchVm.ExportDocx = true;
             batchVm.SuffixText = "_custom";
             batchVm.ImageRotationIndex = 2; // Rotate90
+            batchVm.PdfPreferTextLayer = false;
             batchVm.CpuLimitPercent = 65;
 
             // 3. 修改 HTTP 调用设置，验证自动保存到 JSON
@@ -461,6 +462,7 @@ public class BatchOcrTests
             Assert.True(batchVm2.ExportDocx);
             Assert.Equal("_custom", batchVm2.SuffixText);
             Assert.Equal(2, batchVm2.ImageRotationIndex);
+            Assert.False(batchVm2.PdfPreferTextLayer);
             Assert.Equal(65, batchVm2.CpuLimitPercent);
 
             using var httpVm2 = new HttpApiViewModel(factory, reloadedService);

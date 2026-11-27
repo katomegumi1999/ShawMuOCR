@@ -18,6 +18,7 @@ public enum OcrTextLayoutMode
     /// <summary>
     /// 智能分段：把排版折行接回，只在真正的段落边界换行。
     /// 判据为「左右边缘对齐 + 行距正常」，外加句末标点兜底否决。
+    /// 若整块版面呈代码特征（阶梯缩进 + 右边界散乱 + 符号密集），自动改为保留逐行并还原缩进。
     /// </summary>
     SmartParagraph = 1,
 
@@ -29,7 +30,16 @@ public enum OcrTextLayoutMode
     /// <summary>
     /// 代码段：保留每个视觉行，按行高量化还原行首缩进与行内空格。
     /// </summary>
-    CodeBlock = 3
+    CodeBlock = 3,
+
+    /// <summary>
+    /// 无：完全不介入排版。按引擎返回顺序逐块输出一行，<b>文本不做 Trim</b>。
+    ///
+    /// 这是排查基准：输出和「无」一致说明问题在引擎，不一致才说明是排版层改的。
+    /// 注意它<b>不会</b>还原代码缩进——PaddleOCR 的检测框贴着字形切，缩进空白不在框内，
+    /// 引擎文本里没有前导空格。要保留代码缩进请用 CodeBlock，或让智能分段自动识别。
+    /// </summary>
+    None = 4
 }
 
 /// <summary>
@@ -46,6 +56,7 @@ public static class OcrTextLayoutModes
         OcrTextLayoutMode.PreserveLines => "PreserveLines",
         OcrTextLayoutMode.SingleLine => "SingleLine",
         OcrTextLayoutMode.CodeBlock => "CodeBlock",
+        OcrTextLayoutMode.None => "None",
         _ => DefaultKey
     };
 
@@ -58,6 +69,7 @@ public static class OcrTextLayoutModes
         "PreserveLines" => OcrTextLayoutMode.PreserveLines,
         "SingleLine" => OcrTextLayoutMode.SingleLine,
         "CodeBlock" => OcrTextLayoutMode.CodeBlock,
+        "None" => OcrTextLayoutMode.None,
         "SmartParagraph" => OcrTextLayoutMode.SmartParagraph,
         _ => OcrTextLayoutMode.SmartParagraph
     };
@@ -67,6 +79,7 @@ public static class OcrTextLayoutModes
         OcrTextLayoutMode.PreserveLines => "逐行保留（原样）",
         OcrTextLayoutMode.SingleLine => "合并为单行",
         OcrTextLayoutMode.CodeBlock => "代码段（保留缩进）",
+        OcrTextLayoutMode.None => "无（不处理）",
         _ => "智能分段"
     };
 
@@ -75,7 +88,8 @@ public static class OcrTextLayoutModes
         OcrTextLayoutMode.PreserveLines => "一个视觉行输出一行。核对数据、地址、表单时使用",
         OcrTextLayoutMode.SingleLine => "所有行接成一行。粘贴到搜索框、标题栏时使用",
         OcrTextLayoutMode.CodeBlock => "保留行首缩进与行内空格。识别代码、配置片段时使用",
-        _ => "把排版折行接回，只在段落之间换行。粘贴到聊天、笔记、翻译时使用"
+        OcrTextLayoutMode.None => "不排序、不合并，按识别引擎的原始顺序逐块输出，用于排查引擎原始结果",
+        _ => "把排版折行接回，只在段落之间换行；检测到代码时自动保留缩进"
     };
 }
 

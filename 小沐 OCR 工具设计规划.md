@@ -677,6 +677,14 @@ GetImages() 有图 ──是──→ 逐张位图 OCR（扫描件，保真）
 
 实现：`Services/Pdf/PdfPageRenderer.cs`，接入 `MainViewModel.RecognizePdfFileAsync` 与 `BatchOcrProcessor.ProcessPdfFileAsync`
 
+批量转换另有 `PDF 文字层优先` 开关（`Batch.PdfPreferTextLayer`，默认开启）：
+页面已有文字层时先输出文字层原文，再把字符包围盒覆盖的区域从内嵌图片位图上涂白，
+只 OCR 没有文字层的剩余区域（表格线、印章、插图等），避免带 OCR 文字层的扫描件
+把同一段文字输出两遍。图片放置矩阵带旋转/镜像（宽高比不匹配）时无法安全映射，
+整张图片跳过 OCR，优先保证不出重复文字。
+
+实现：`Services/Batch/PdfTextLayerMasker.cs`、`BatchOcrProcessor.ProcessPdfFileAsync`
+
 ---
 
 ## 15.3 屏幕捕获零拷贝（DIB Section）

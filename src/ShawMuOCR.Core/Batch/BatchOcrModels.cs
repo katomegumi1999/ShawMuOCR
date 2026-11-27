@@ -106,4 +106,10 @@ public sealed class BatchOcrOptions
     /// 图像与 PDF 页面旋转模式（默认为 Auto 自动自适应转正）
     /// </summary>
     public ImageRotationMode ImageRotation { get; set; } = ImageRotationMode.Auto;
+
+    /// <summary>
+    /// PDF 文字层优先：页面已有文字层的区域直接沿用原文，不再重复 OCR（默认开启）。
+    /// 关闭后恢复旧行为：文字层与页面内嵌图片都会被逐一出文本。
+    /// </summary>
+    public bool PdfPreferTextLayer { get; set; } = true;
 }

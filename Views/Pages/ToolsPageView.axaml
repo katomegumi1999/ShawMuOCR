@@ -316,18 +316,21 @@
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <Button Content="➕ 添加文件" Padding="10,4" Click="OnAddPdfFilesClick" />
                             <Button Content="清空列表" Padding="10,4" Command="{Binding ClearPdfFilesCommand}" />
+                            <ToggleButton Content="自动移除已完成" Padding="10,4"
+                                          IsChecked="{Binding AutoRemoveCompletedPdfFiles}"
+                                          ToolTip.Tip="PDF 任务完成后自动从列表中移除已成功的文件，失败项保留便于重试（默认开启；取消或异常时不动列表）" />
                         </StackPanel>
                     </Grid>
                 </Border>
 
                 <!-- 模式切换卡片 -->
                 <Border Classes="ConfigSection">
-                    <StackPanel Orientation="Horizontal" Spacing="20">
-                        <RadioButton GroupName="PdfModeGroup" Content="📑 PDF 转图片 (逐页栅格化导出)" IsChecked="{Binding IsPdfToImageMode}" Click="OnPdfToImageRadioClick" />
-                        <RadioButton GroupName="PdfModeGroup" Content="🖼️ 图片转 PDF (多图排版合成)" IsChecked="{Binding IsImageToPdfMode}" Click="OnImageToPdfRadioClick" />
-                        <RadioButton GroupName="PdfModeGroup" Content="🗜️ PDF 瘦身压缩 (重采样减小体积)" IsChecked="{Binding IsPdfCompressMode}" Click="OnPdfCompressRadioClick" />
-                        <RadioButton GroupName="PdfModeGroup" Content="✂️ PDF 分页拆分 (按间隔多卷切片)" IsChecked="{Binding IsPdfSplitMode}" Click="OnPdfSplitRadioClick" />
-                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal">
+                        <RadioButton GroupName="PdfModeGroup" Content="📑 PDF 转图片" Margin="0,0,20,6" IsChecked="{Binding IsPdfToImageMode}" Click="OnPdfToImageRadioClick" />
+                        <RadioButton GroupName="PdfModeGroup" Content="🖼️ 图片转 PDF" Margin="0,0,20,6" IsChecked="{Binding IsImageToPdfMode}" Click="OnImageToPdfRadioClick" />
+                        <RadioButton GroupName="PdfModeGroup" Content="🗜️ PDF 瘦身压缩" Margin="0,0,20,6" IsChecked="{Binding IsPdfCompressMode}" Click="OnPdfCompressRadioClick" />
+                        <RadioButton GroupName="PdfModeGroup" Content="✂️ PDF 分页拆分" Margin="0,0,20,6" IsChecked="{Binding IsPdfSplitMode}" Click="OnPdfSplitRadioClick" />
+                    </WrapPanel>
                 </Border>
 
                 <!-- 工作区：左右两列 -->
@@ -442,7 +445,8 @@
                                 <!-- 压缩质量（转图片与压缩模式可用） -->
                                 <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsPdfSplitMode}">
                                     <TextBlock Grid.Column="0" Text="压缩质量" FontSize="12" VerticalAlignment="Center" Width="90" />
-                                    <Slider Grid.Column="1" Minimum="10" Maximum="100" Value="{Binding PdfQuality}" Margin="0,0,8,0" />
+                                    <Slider Grid.Column="1" Minimum="10" Maximum="100" Value="{Binding PdfQuality}" Margin="0,0,8,0"
+                                            ToolTip.Tip="仅扫描件（整页位图）按该质量重采样；纯文字/矢量 PDF 不做栅格化，压缩未减小体积时自动保留原文件" />
                                     <TextBlock Grid.Column="2" Text="{Binding PdfQuality, StringFormat={}{0}%}" FontSize="12" Width="36" VerticalAlignment="Center" />
                                 </Grid>
                             </StackPanel>

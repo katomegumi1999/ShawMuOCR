@@ -144,6 +144,9 @@ public partial class ToolsViewModel : ObservableObject
 
     [ObservableProperty] private int _pdfSplitInterval = 1;
 
+    /// <summary>PDF 任务完成后自动移除列表中已成功的文件（默认开启）</summary>
+    [ObservableProperty] private bool _autoRemoveCompletedPdfFiles = true;
+
     public string PdfSplitIntervalSummary => PdfSplitInterval switch
     {
         <= 0 => "不拆分 (保持整份)",
@@ -534,10 +537,18 @@ public partial class ToolsViewModel : ObservableObject
                     PdfFiles[i].StatusText = "正在压缩...";
                     try
                     {
-                        await PdfConversionService.CompressPdfAsync(files[i], options, progress, _cts.Token);
+                        var result = await PdfConversionService.CompressPdfAsync(files[i], options, progress, _cts.Token);
                         PdfFiles[i].IsSuccess = true;
-                        PdfFiles[i].StatusText = "✓ 压缩完成";
-                        AddLog($"成功压缩: {Path.GetFileName(file)}");
+                        if (result.KeptOriginal)
+                        {
+                            PdfFiles[i].StatusText = $"✓ 已是最优体积 ({FormatSize(result.OutputBytes)})";
+                            AddLog($"压缩未减小体积，已保留原文件: {Path.GetFileName(file)} ({FormatSize(result.SourceBytes)})");
+                        }
+                        else
+                        {
+                            PdfFiles[i].StatusText = $"✓ 压缩完成 {FormatSize(result.SourceBytes)} → {FormatSize(result.OutputBytes)}";
+                            AddLog($"成功压缩: {Path.GetFileName(file)} ({FormatSize(result.SourceBytes)} → {FormatSize(result.OutputBytes)})");
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -576,6 +587,24 @@ public partial class ToolsViewModel : ObservableObject
             }
             PdfProgress = 100.0;
             AddLog("=== PDF 处理任务结束 ===");
+
+            // 全部任务正常结束后按开关自动移除已成功的文件，失败项保留便于重试（取消/异常时不动列表）
+            if (AutoRemoveCompletedPdfFiles && PdfFiles.Count > 0)
+            {
+                var completedItems = PdfFiles.Where(f => f.IsSuccess).ToList();
+                foreach (var item in completedItems)
+                {
+                    PdfFiles.Remove(item);
+                }
+
+                if (completedItems.Count > 0)
+                {
+                    AddLog($"已自动移除 {completedItems.Count} 个已完成文件");
+                    PdfStatusText = PdfFiles.Count == 0
+                        ? "任务完成，已自动移除全部已完成文件"
+                        : $"任务完成，已移除 {completedItems.Count} 个已完成文件，剩余 {PdfFiles.Count} 个待处理";
+                }
+            }
         }
         catch (OperationCanceledException)
         {
@@ -663,8 +692,9 @@ public partial class ToolsViewModel : ObservableObject
     public void RegisterMainHwnd(IntPtr hwnd)
     {
         _mainHwnd = hwnd;
-        if (!IsWindowPoppedOut && hwnd != IntPtr.Zero)
+        if (!IsWindowPoppedOut)
         {
+            // 宿主 HWND 被销毁时（hwnd == 0）也要释放旧的播放器，避免播放器挂在已销毁窗口上
             AttachVideoPlayerHwnd(hwnd);
         }
     }
@@ -684,6 +714,16 @@ public partial class ToolsViewModel : ObservableObject
         if (_mainHwnd != IntPtr.Zero)
         {
             SwitchHwnd(_mainHwnd);
+        }
+        else
+        {
+            // 主界面宿主当前不可用（例如已切走页面）：先销毁绑定在独立窗口上的播放器，
+            // 等主界面 HWND 重新注册时再按当前选中项重建，避免画面卡死在已关闭的窗口上。
+            StopPlayerTimer();
+            IsPlayerPlaying = false;
+            _videoPlayer?.Dispose();
+            _videoPlayer = null;
+            _previewHwnd = IntPtr.Zero;
         }
     }
 
@@ -763,6 +803,34 @@ public partial class ToolsViewModel : ObservableObject
         {
             LoadSelectedVideo(value.FilePath);
         }
+        else
+        {
+            ClearLoadedVideo();
+        }
+    }
+
+    /// <summary>清空当前播放状态（列表项被移除/清空时调用，避免仍显示并占用已移除的视频）。</summary>
+    private void ClearLoadedVideo()
+    {
+        StopPlayerTimer();
+        _videoPlayer?.Pause();
+        IsPlayerPlaying = false;
+        HasLoadedVideo = false;
+
+        _isUpdatingFromTimer = true;
+        try
+        {
+            PlayerCurrentTime = 0.0;
+            PlayerDuration = 0.0;
+        }
+        finally
+        {
+            _isUpdatingFromTimer = false;
+        }
+
+        VideoStartTime = "00:00:00";
+        VideoEndTime = "00:01:00";
+        UpdatePlayerTimeDisplay();
     }
 
     private void LoadSelectedVideo(string path)
@@ -965,12 +1033,20 @@ public partial class ToolsViewModel : ObservableObject
     [RelayCommand]
     public void RemoveVideoFile(ToolFileItem item)
     {
-        if (item != null) VideoFiles.Remove(item);
+        if (item == null) return;
+
+        // 移除的正是当前播放项时先退出选中，触发播放状态清理
+        if (ReferenceEquals(SelectedVideoFile, item))
+        {
+            SelectedVideoFile = null;
+        }
+        VideoFiles.Remove(item);
     }
 
     [RelayCommand]
     public void ClearVideoFiles()
     {
+        SelectedVideoFile = null;
         VideoFiles.Clear();
         VideoStatusText = "文件列表已清空";
     }
@@ -1061,4 +1137,11 @@ public partial class ToolsViewModel : ObservableObject
 
     [RelayCommand]
     public void CancelVideoCut() => _cts?.Cancel();
+
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        >= 1024 * 1024 => $"{bytes / 1024.0 / 1024.0:F2} MB",
+        >= 1024 => $"{bytes / 1024.0:F1} KB",
+        _ => $"{bytes} B"
+    };
 }

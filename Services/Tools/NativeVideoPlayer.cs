@@ -10,7 +10,6 @@ namespace ShawMuOCR.Services.Tools;
 public sealed class NativeVideoPlayer : IDisposable
 {
     private IntPtr _handle = IntPtr.Zero;
-    private bool _disposed;
 
     public bool IsInitialized => _handle != IntPtr.Zero;
 
@@ -20,7 +19,8 @@ public sealed class NativeVideoPlayer : IDisposable
     public bool Initialize(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero) return false;
-        Dispose();
+        // 先释放旧的宿主绑定，保证同一实例可以切换到新的 HWND 重新初始化
+        DestroyHandle();
 
         int ret = RecorderNative.video_player_create((ulong)hwnd.ToInt64(), out _handle);
         return ret == 0 && _handle != IntPtr.Zero;
@@ -148,22 +148,24 @@ public sealed class NativeVideoPlayer : IDisposable
         return $"{(int)ts.TotalHours:D2}:{ts.Minutes:D2}:{ts.Seconds:D2}.{ts.Milliseconds:D3}";
     }
 
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
+    public void Dispose() => DestroyHandle();
 
-        if (_handle != IntPtr.Zero)
+    /// <summary>
+    /// 真正销毁原生播放器句柄。Dispose 与 Initialize 都走这里，
+    /// 避免“初始化过一次后 Dispose 永远失效”，导致旧 HWND 上的播放器泄漏并占用文件。
+    /// </summary>
+    private void DestroyHandle()
+    {
+        if (_handle == IntPtr.Zero) return;
+
+        try
         {
-            try
-            {
-                RecorderNative.video_player_destroy(_handle);
-            }
-            catch
-            {
-                // 容错释放
-            }
-            _handle = IntPtr.Zero;
+            RecorderNative.video_player_destroy(_handle);
         }
+        catch
+        {
+            // 容错释放
+        }
+        _handle = IntPtr.Zero;
     }
 }

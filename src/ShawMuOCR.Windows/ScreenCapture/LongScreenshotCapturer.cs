@@ -73,27 +73,76 @@ internal sealed record LongScreenshotTimings(
 }
 
 /// <summary>
-/// 「跟随用户手动滚动」的长截图采集器。
+/// 自动滚动的注入参数。
+/// <para>
+/// Windows 的滚轮消息是离散的：1 个 <c>WHEEL_DELTA</c>（120）算一格。旧实现每 260ms 注入一整格，
+/// 视觉上就是「走一步停一下」。这里改为把整格拆成小步高频注入：默认 -30 / 65ms，
+/// 平均速度与旧版 -120 / 260ms 基本一致（约 461 单位/秒），但页面移动明显更连续。
+/// </para>
+/// <para>
+/// 并非所有程序都认小于 120 的增量；<see cref="LongScreenshotCapturer"/> 在启动后
+/// <see cref="FullStepFallbackDelay"/> 内没检测到任何位移时会自动退回整格注入。
+/// </para>
+/// </summary>
+internal sealed record LongScreenshotAutoScrollOptions(
+    int WheelDeltaPerTick,
+    TimeSpan TickInterval,
+    TimeSpan FullStepFallbackDelay)
+{
+    /// <summary>默认：-30 / 65ms（约 15 次/秒），800ms 无位移后退回整格。</summary>
+    public static LongScreenshotAutoScrollOptions Default { get; } = new(
+        WheelDeltaPerTick: -30,
+        TickInterval: TimeSpan.FromMilliseconds(65),
+        FullStepFallbackDelay: TimeSpan.FromMilliseconds(800));
+
+    public void Validate()
+    {
+        if (WheelDeltaPerTick is 0 or < -User32.WHEEL_DELTA or > -1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(WheelDeltaPerTick), "自动滚动步长必须在 [-120, -1] 之间");
+        }
+
+        if (TickInterval < TimeSpan.FromMilliseconds(10))
+        {
+            throw new ArgumentOutOfRangeException(nameof(TickInterval), "自动滚动间隔不能小于 10ms");
+        }
+
+        if (FullStepFallbackDelay < TickInterval)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(FullStepFallbackDelay), "整格回退等待不能小于单步间隔");
+        }
+    }
+}
+
+/// <summary>
+/// 长截图采集器：既支持用户自己滚，也支持 UI 按钮触发的自动滚动。
 /// <para>
 /// 工作方式：先由调用方框选一块区域，之后本类以尽可能高的帧率连续抓这块区域，
 /// 每帧与上一帧比对算出内容上移了多少像素，把新露出的那几行接到拼接器末尾。
-/// 用户停止滚动一段时间就自动收尾。
 /// </para>
 /// <para>
-/// 不控速、不注入滚动事件、不要求用户按固定节奏——完全让用户按自己的习惯滚。
-/// 代价是必须容忍三类现实问题，都已在循环里处理：
-/// 单帧位移估计不可信（重复纹理）、连续多帧估计失败（窗口被切走）、以及用户完全不滚（空结果）。
+/// 采集本身不依赖滚动方式；自动滚动只是注入小步高频的滚轮消息。必须容忍三类现实问题，
+/// 都已在循环里处理：单帧位移估计不可信（重复纹理）、连续多帧估计失败（窗口被切走）、
+/// 以及用户完全不滚（空结果）。
 /// </para>
 /// </summary>
 public sealed class LongScreenshotCapturer
 {
     private readonly IScreenCaptureService _captureService;
     private readonly LongScreenshotTimings _timings;
+    private readonly LongScreenshotAutoScrollOptions _autoScrollOptions;
     private readonly int _maxHeight;
+    private readonly Action<int> _wheelTick;
+    private readonly Action<ScreenRect> _ensureCursorInRegion;
     private volatile bool _stopRequested;
     private volatile bool _cancelRequested;
     private volatile bool _isAutoScrolling;
     private CancellationTokenSource? _autoScrollCts;
+
+    /// <summary>最近一次检测到画面位移的时间戳（<see cref="Stopwatch.GetTimestamp"/>）。</summary>
+    private long _lastScrollMovementTicks;
 
     public LongScreenshotCapturer(IScreenCaptureService captureService)
         : this(captureService, LongScreenshotTimings.Default, LongScreenshotStitcher.DefaultMaxHeight)
@@ -112,14 +161,25 @@ public sealed class LongScreenshotCapturer
     /// <param name="maxHeight">
     /// 拼接高度上限，默认沿用 <see cref="LongScreenshotStitcher.DefaultMaxHeight"/>（16000）。
     /// </param>
+    /// <param name="autoScrollOptions">自动滚动参数，默认 <see cref="LongScreenshotAutoScrollOptions.Default"/>。</param>
+    /// <param name="wheelTick">滚轮注入器，测试可替换为无副作用的记录器。</param>
+    /// <param name="ensureCursorInRegion">光标定位器，测试可替换为空操作。</param>
     internal LongScreenshotCapturer(
         IScreenCaptureService captureService,
         LongScreenshotTimings timings,
-        int maxHeight = LongScreenshotStitcher.DefaultMaxHeight)
+        int maxHeight = LongScreenshotStitcher.DefaultMaxHeight,
+        LongScreenshotAutoScrollOptions? autoScrollOptions = null,
+        Action<int>? wheelTick = null,
+        Action<ScreenRect>? ensureCursorInRegion = null)
     {
         _captureService = captureService ?? throw new ArgumentNullException(nameof(captureService));
         _timings = timings ?? throw new ArgumentNullException(nameof(timings));
         _maxHeight = maxHeight;
+        _autoScrollOptions = autoScrollOptions ?? LongScreenshotAutoScrollOptions.Default;
+        _autoScrollOptions.Validate();
+        _wheelTick = wheelTick
+            ?? (delta => User32.mouse_event(User32.MOUSEEVENTF_WHEEL, 0, 0, delta, UIntPtr.Zero));
+        _ensureCursorInRegion = ensureCursorInRegion ?? MoveCursorIntoRegion;
     }
 
     /// <summary>采集是否正在进行。</summary>
@@ -143,27 +203,47 @@ public sealed class LongScreenshotCapturer
         _stopRequested = true;
     }
 
-    /// <summary>启动自动平滑滚动。</summary>
+    /// <summary>启动自动滚动（小步高频注入，兼容性不足时自动退回整格）。</summary>
     public void StartAutoScroll(ScreenRect region)
     {
         if (_isAutoScrolling) return;
         _isAutoScrolling = true;
         _autoScrollCts = new CancellationTokenSource();
         var token = _autoScrollCts.Token;
+        Volatile.Write(ref _lastScrollMovementTicks, Stopwatch.GetTimestamp());
 
         Task.Run(async () =>
         {
             try
             {
                 // 将鼠标光标移动到长截图选区中心，确保滚轮消息精准派发到目标窗口
-                EnsureCursorInRegion(region);
+                _ensureCursorInRegion(region);
                 await Task.Delay(80, token).ConfigureAwait(false);
 
+                bool smooth = true;
                 while (!token.IsCancellationRequested && !_stopRequested)
                 {
-                    User32.mouse_event(User32.MOUSEEVENTF_WHEEL, 0, 0, -User32.WHEEL_DELTA, UIntPtr.Zero);
-                    // 260ms 滚动节奏：比原 130ms 更平缓稳健，给页面渲染、图片加载与帧采样留出更从容的时间
-                    await Task.Delay(260, token).ConfigureAwait(false);
+                    _wheelTick(smooth
+                        ? _autoScrollOptions.WheelDeltaPerTick
+                        : -User32.WHEEL_DELTA);
+
+                    TimeSpan interval = smooth
+                        ? _autoScrollOptions.TickInterval
+                        : TimeSpan.FromMilliseconds(260);
+
+                    if (smooth)
+                    {
+                        // 只认整格滚轮的程序会把 -30 当成无操作；迟迟没有任何位移就退回旧节奏，
+                        // 否则用户看到的是「自动滚动启动后页面完全不动」。
+                        long lastMove = Volatile.Read(ref _lastScrollMovementTicks);
+                        if (Stopwatch.GetElapsedTime(lastMove) >= _autoScrollOptions.FullStepFallbackDelay)
+                        {
+                            smooth = false;
+                            interval = TimeSpan.FromMilliseconds(260);
+                        }
+                    }
+
+                    await Task.Delay(interval, token).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) { }
@@ -191,7 +271,7 @@ public sealed class LongScreenshotCapturer
         }
     }
 
-    private static void EnsureCursorInRegion(ScreenRect region)
+    private static void MoveCursorIntoRegion(ScreenRect region)
     {
         try
         {
@@ -294,6 +374,12 @@ public sealed class LongScreenshotCapturer
                         else
                         {
                             consecutiveFailures = 0;
+
+                            if (estimate.ShiftPixels != 0)
+                            {
+                                // 自动滚动的兼容性探针：只要画面真的动了，就不退回整格注入。
+                                Volatile.Write(ref _lastScrollMovementTicks, Stopwatch.GetTimestamp());
+                            }
 
                             if (estimate.ShiftPixels > 0)
                             {
