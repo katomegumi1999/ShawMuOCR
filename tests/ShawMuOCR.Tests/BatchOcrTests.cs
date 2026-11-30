@@ -352,6 +352,8 @@ public class BatchOcrTests
 
         var factory = new FakeEngineFactory(() => new FakeEngine(returnedText: "商品名称 100元", blocks: blocks));
         var settings = new FakeSettingsService();
+        // 选“合并为单行”验证排版方案只作用于 TXT/Word，而 Excel 仍按检测框分列
+        settings.Current.Batch.TextLayoutMode = "SingleLine";
         var processor = new BatchOcrProcessor(factory, settings);
 
         string tempDir = Path.Combine(Path.GetTempPath(), $"batch_col_{Guid.NewGuid():N}");
@@ -375,7 +377,7 @@ public class BatchOcrTests
             // 开启按检测框分列开关
             var options = new BatchOcrOptions
             {
-                ExportTxt = false,
+                ExportTxt = true,
                 ExportXlsx = true,
                 ExportDocx = false,
                 SplitColumnsByBlocks = true,
@@ -385,7 +387,18 @@ public class BatchOcrTests
             await processor.ProcessBatchAsync(new[] { item }, options, null, CancellationToken.None);
 
             Assert.Equal(BatchItemStatus.Completed, item.Status);
-            Assert.Contains("\t", item.RecognizedText); // 文本中间包含制表符
+
+            // TXT/Word 走所选排版（合并为单行）：不含制表符与换行
+            Assert.DoesNotContain("\t", item.RecognizedText);
+            Assert.DoesNotContain("\n", item.RecognizedText);
+
+            string txtPath = Path.Combine(tempDir, "table_row_ocr.txt");
+            Assert.True(File.Exists(txtPath));
+            string txtContent = await File.ReadAllTextAsync(txtPath);
+            Assert.DoesNotContain("\t", txtContent);
+            Assert.DoesNotContain("\n", txtContent.Replace("\r", string.Empty));
+            Assert.Contains("商品名称", txtContent);
+            Assert.Contains("100元", txtContent);
 
             string expectedXlsx = Path.Combine(tempDir, "table_row_ocr.xlsx");
             Assert.True(File.Exists(expectedXlsx));

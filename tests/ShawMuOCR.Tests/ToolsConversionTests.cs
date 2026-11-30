@@ -313,4 +313,36 @@ public class ToolsConversionTests
         Assert.True(vm.IsImageToPdfMode);
         Assert.False(vm.CanShowSplitInterval);
     }
+
+    [Fact]
+    public void AddVideoMarker_SortsDeduplicatesAndTogglesMarkerMode()
+    {
+        var vm = new ShawMuOCR.ViewModels.ToolsViewModel
+        {
+            HasLoadedVideo = true,
+            PlayerDuration = 30
+        };
+
+        vm.PlayerCurrentTime = 12;
+        vm.AddVideoMarker();
+        Assert.True(vm.IsMarkerMode);
+        Assert.Single(vm.VideoMarkers);
+        Assert.Equal(12, vm.VideoMarkers[0]);
+
+        vm.PlayerCurrentTime = 5;
+        vm.AddVideoMarker();
+        Assert.Equal(new[] { 5.0, 12.0 }, vm.VideoMarkers);
+
+        // 同一时刻重复添加被忽略
+        vm.PlayerCurrentTime = 12.0;
+        vm.AddVideoMarker();
+        Assert.Equal(2, vm.VideoMarkers.Count);
+
+        vm.RemoveLastVideoMarker();
+        Assert.Single(vm.VideoMarkers);
+
+        vm.ClearVideoMarkers();
+        Assert.Empty(vm.VideoMarkers);
+        Assert.False(vm.IsMarkerMode);
+    }
 }

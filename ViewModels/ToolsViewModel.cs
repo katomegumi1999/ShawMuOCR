@@ -57,6 +57,31 @@ public partial class ToolFileItem : ObservableObject
 }
 
 /// <summary>
+/// 视频切分标记点（队列中可直接编辑时间、单独移除）
+/// </summary>
+public partial class VideoMarkerItem : ObservableObject
+{
+    public VideoMarkerItem(double seconds)
+    {
+        TimeSeconds = seconds;
+        _timeText = NativeVideoPlayer.FormatSeconds(seconds);
+    }
+
+    /// <summary>标记时间（秒）。</summary>
+    public double TimeSeconds { get; private set; }
+
+    /// <summary>界面输入框中的时间文本，提交时再解析。</summary>
+    [ObservableProperty] private string _timeText;
+
+    /// <summary>将合法时间回填到标记并规范显示文本。</summary>
+    public void SetTimeSeconds(double seconds)
+    {
+        TimeSeconds = seconds;
+        TimeText = NativeVideoPlayer.FormatSeconds(seconds);
+    }
+}
+
+/// <summary>
 /// 实用工具箱主视图模型
 /// </summary>
 public partial class ToolsViewModel : ObservableObject
@@ -638,6 +663,9 @@ public partial class ToolsViewModel : ObservableObject
     // 播放器状态与硬件句柄
     private NativeVideoPlayer? _videoPlayer;
     private DispatcherTimer? _playerTimer;
+    private DispatcherTimer? _videoRestoreTimer;
+    private double _restoreSeekSeconds;
+    private bool _restorePlayAfterSeek;
     private IntPtr _previewHwnd = IntPtr.Zero;
     private bool _isUpdatingFromTimer = false;
 
@@ -648,6 +676,21 @@ public partial class ToolsViewModel : ObservableObject
     [ObservableProperty] private string _playerTimeText = "00:00:00.000 / 00:00:00.000";
     [ObservableProperty] private bool _hasLoadedVideo = false;
 
+    // 标记模式：开启后按标记点把视频切成多段；关闭时仍按开始/结束时间单段截取
+    [ObservableProperty] private bool _isMarkerMode;
+
+    /// <summary>当前视频的切分标记（秒，按时间升序）。</summary>
+    public ObservableCollection<double> VideoMarkers { get; } = new();
+
+    /// <summary>已标记点队列（按时间升序，界面可直接编辑时间或单独移除）。</summary>
+    public ObservableCollection<VideoMarkerItem> VideoMarkerItems { get; } = new();
+
+    public bool HasVideoMarkers => VideoMarkers.Count > 0;
+
+    public string MarkerSummaryText => VideoMarkers.Count == 0
+        ? "点击时间轴可直接定位画面；添加标记后按标记点切分，0 秒与视频结尾自动作为首尾边界"
+        : $"共 {VideoMarkers.Count} 个标记 → 预计输出 {VideoMarkers.Count + 1} 段视频";
+
     partial void OnPlayerCurrentTimeChanged(double value)
     {
         if (!_isUpdatingFromTimer && _videoPlayer != null && HasLoadedVideo)
@@ -657,12 +700,138 @@ public partial class ToolsViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    public void AddVideoMarker()
+    {
+        if (!HasLoadedVideo || PlayerDuration <= 0)
+        {
+            VideoStatusText = "请先加载视频并等待时长解析完成后再添加标记";
+            return;
+        }
+
+        double time = Math.Clamp(PlayerCurrentTime, 0, PlayerDuration);
+        if (time <= 0.05 || time >= PlayerDuration - 0.05)
+        {
+            VideoStatusText = "标记不能位于视频开头或结尾（这两处已自动作为切分边界）";
+            return;
+        }
+
+        if (VideoMarkers.Any(m => Math.Abs(m - time) < 0.05))
+        {
+            VideoStatusText = $"该时刻已有标记: {NativeVideoPlayer.FormatSeconds(time)}";
+            return;
+        }
+
+        VideoMarkerItems.Add(new VideoMarkerItem(time));
+        IsMarkerMode = true;
+        RebuildVideoMarkers();
+        VideoStatusText = $"已添加标记 {NativeVideoPlayer.FormatSeconds(time)}，共 {VideoMarkers.Count} 个";
+    }
+
+    [RelayCommand]
+    public void RemoveLastVideoMarker()
+    {
+        if (VideoMarkerItems.Count == 0) return;
+
+        VideoMarkerItems.RemoveAt(VideoMarkerItems.Count - 1);
+        RebuildVideoMarkers();
+        VideoStatusText = VideoMarkers.Count == 0
+            ? "已清除全部标记"
+            : $"已撤销最后一个标记，剩余 {VideoMarkers.Count} 个";
+    }
+
+    [RelayCommand]
+    public void RemoveVideoMarker(VideoMarkerItem? item)
+    {
+        if (item == null || !VideoMarkerItems.Remove(item)) return;
+
+        RebuildVideoMarkers();
+        VideoStatusText = VideoMarkers.Count == 0
+            ? "已移除全部标记"
+            : $"已移除标记 {NativeVideoPlayer.FormatSeconds(item.TimeSeconds)}，剩余 {VideoMarkers.Count} 个";
+    }
+
+    /// <summary>提交队列中输入框的标记时间：解析、校验、去重后回填并重新排序。</summary>
+    [RelayCommand]
+    public void CommitVideoMarkerTime(VideoMarkerItem? item)
+    {
+        if (item == null || !VideoMarkerItems.Contains(item)) return;
+
+        string raw = item.TimeText;
+        if (!VideoCutService.TryParseTimeToMicroseconds(raw, out ulong microseconds))
+        {
+            item.SetTimeSeconds(item.TimeSeconds);
+            VideoStatusText = $"标记时间格式无效: \"{raw}\"（示例: 00:00:10 或 10.5）";
+            return;
+        }
+
+        double time = microseconds / 1_000_000.0;
+        if (time <= 0.05 || (PlayerDuration > 0 && time >= PlayerDuration - 0.05))
+        {
+            item.SetTimeSeconds(item.TimeSeconds);
+            VideoStatusText = "标记不能位于视频开头或结尾（这两处已自动作为切分边界）";
+            return;
+        }
+
+        if (VideoMarkerItems.Any(m => !ReferenceEquals(m, item) && Math.Abs(m.TimeSeconds - time) < 0.05))
+        {
+            item.SetTimeSeconds(item.TimeSeconds);
+            VideoStatusText = $"该时刻已有标记: {NativeVideoPlayer.FormatSeconds(time)}";
+            return;
+        }
+
+        item.SetTimeSeconds(time);
+        RebuildVideoMarkers();
+        VideoStatusText = $"标记时间已更新为 {NativeVideoPlayer.FormatSeconds(time)}";
+    }
+
+    [RelayCommand]
+    public void ClearVideoMarkers()
+    {
+        if (VideoMarkerItems.Count == 0) return;
+
+        VideoMarkerItems.Clear();
+        RebuildVideoMarkers();
+        IsMarkerMode = false;
+        VideoStatusText = "已清除全部标记";
+    }
+
+    /// <summary>以队列为准重建按时间升序的标记集合（供时间轴与切分逻辑使用）。</summary>
+    private void RebuildVideoMarkers()
+    {
+        var ordered = VideoMarkerItems.OrderBy(m => m.TimeSeconds).ToList();
+        if (!ordered.SequenceEqual(VideoMarkerItems))
+        {
+            VideoMarkerItems.Clear();
+            foreach (var marker in ordered)
+            {
+                VideoMarkerItems.Add(marker);
+            }
+        }
+
+        VideoMarkers.Clear();
+        foreach (var marker in ordered)
+        {
+            VideoMarkers.Add(marker.TimeSeconds);
+        }
+        NotifyMarkerStateChanged();
+    }
+
+    private void NotifyMarkerStateChanged()
+    {
+        OnPropertyChanged(nameof(HasVideoMarkers));
+        OnPropertyChanged(nameof(MarkerSummaryText));
+    }
+
     // 输出规则配置
     [ObservableProperty] private bool _videoOutputToSourceDir = true;
     [ObservableProperty] private string? _videoCustomOutputDir;
     [ObservableProperty] private string _videoSuffix = "_cut";
     [ObservableProperty] private bool _videoOverwrite = false;
     [ObservableProperty] private int _videoCpuCores = CpuSchedulingHelper.DefaultConcurrency;
+
+    /// <summary>切分成功后自动把该视频从待切分队列中移除（失败项保留便于重试）。</summary>
+    [ObservableProperty] private bool _autoRemoveCompletedVideoFiles = true;
 
     [ObservableProperty] private bool _isVideoCutting = false;
     [ObservableProperty] private double _videoProgress = 0.0;
@@ -719,6 +888,7 @@ public partial class ToolsViewModel : ObservableObject
         {
             // 主界面宿主当前不可用（例如已切走页面）：先销毁绑定在独立窗口上的播放器，
             // 等主界面 HWND 重新注册时再按当前选中项重建，避免画面卡死在已关闭的窗口上。
+            StopRestoreTimer();
             StopPlayerTimer();
             IsPlayerPlaying = false;
             _videoPlayer?.Dispose();
@@ -737,6 +907,7 @@ public partial class ToolsViewModel : ObservableObject
         double curTime = PlayerCurrentTime;
         bool wasPlaying = IsPlayerPlaying;
 
+        StopRestoreTimer();
         StopPlayerTimer();
         _videoPlayer?.Dispose();
         _previewHwnd = newHwnd;
@@ -746,26 +917,86 @@ public partial class ToolsViewModel : ObservableObject
         if (ok && SelectedVideoFile != null && File.Exists(SelectedVideoFile.FilePath))
         {
             _videoPlayer.Open(SelectedVideoFile.FilePath);
-            if (curTime > 0)
+            IsPlayerPlaying = wasPlaying;
+
+            // Media Foundation 的 SetSource/Load 是异步的，加载完成前 Seek 会被丢弃；
+            // 等时长就绪后再恢复进度，否则继续播放会从 0 开始。
+            if (curTime > 0 || wasPlaying)
             {
-                _videoPlayer.Seek(curTime);
-            }
-            if (wasPlaying)
-            {
-                _videoPlayer.Play();
-                IsPlayerPlaying = true;
-                StartPlayerTimer();
-            }
-            else
-            {
-                IsPlayerPlaying = false;
+                BeginRestorePlayback(curTime, wasPlaying);
             }
             _videoPlayer.UpdateWindow();
+        }
+        else
+        {
+            IsPlayerPlaying = false;
+        }
+    }
+
+    /// <summary>
+    /// 等待新宿主上的播放器完成异步加载后恢复播放进度。
+    /// </summary>
+    private void BeginRestorePlayback(double seconds, bool playAfterSeek)
+    {
+        StopRestoreTimer();
+        _restoreSeekSeconds = seconds;
+        _restorePlayAfterSeek = playAfterSeek;
+
+        int attempts = 0;
+        int seekFailures = 0;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        _videoRestoreTimer = timer;
+        timer.Tick += (s, e) =>
+        {
+            attempts++;
+            var player = _videoPlayer;
+            if (!ReferenceEquals(_videoRestoreTimer, timer) || player == null || !player.IsInitialized)
+            {
+                StopRestoreTimer();
+                return;
+            }
+
+            // 等待 Media Foundation 解析出时长（最多约 2 秒），未就绪时 Seek 不会生效
+            if (player.GetDuration() <= 0 && attempts < 50)
+            {
+                return;
+            }
+
+            if (_restoreSeekSeconds > 0 && !player.Seek(_restoreSeekSeconds) && ++seekFailures < 10)
+            {
+                return;
+            }
+
+            StopRestoreTimer();
+
+            if (_restorePlayAfterSeek)
+            {
+                if (player.Play())
+                {
+                    IsPlayerPlaying = true;
+                    StartPlayerTimer();
+                }
+                else
+                {
+                    IsPlayerPlaying = false;
+                }
+            }
+        };
+        timer.Start();
+    }
+
+    private void StopRestoreTimer()
+    {
+        if (_videoRestoreTimer != null)
+        {
+            _videoRestoreTimer.Stop();
+            _videoRestoreTimer = null;
         }
     }
 
     public void AttachVideoPlayerHwnd(IntPtr hwnd)
     {
+        StopRestoreTimer();
         _previewHwnd = hwnd;
         if (hwnd != IntPtr.Zero)
         {
@@ -812,10 +1043,18 @@ public partial class ToolsViewModel : ObservableObject
     /// <summary>清空当前播放状态（列表项被移除/清空时调用，避免仍显示并占用已移除的视频）。</summary>
     private void ClearLoadedVideo()
     {
+        StopRestoreTimer();
         StopPlayerTimer();
         _videoPlayer?.Pause();
         IsPlayerPlaying = false;
         HasLoadedVideo = false;
+
+        if (VideoMarkerItems.Count > 0)
+        {
+            VideoMarkerItems.Clear();
+            RebuildVideoMarkers();
+            IsMarkerMode = false;
+        }
 
         _isUpdatingFromTimer = true;
         try
@@ -837,6 +1076,14 @@ public partial class ToolsViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
 
+        StopRestoreTimer();
+        // 切换视频时清空上一份视频的标记，避免标记被误用到新视频
+        if (VideoMarkerItems.Count > 0)
+        {
+            VideoMarkerItems.Clear();
+            RebuildVideoMarkers();
+            IsMarkerMode = false;
+        }
         HasLoadedVideo = true;
 
         if (_videoPlayer == null && _previewHwnd != IntPtr.Zero)
@@ -890,11 +1137,20 @@ public partial class ToolsViewModel : ObservableObject
         if (IsPlayerPlaying)
         {
             _videoPlayer.Pause();
+            _restorePlayAfterSeek = false;
             IsPlayerPlaying = false;
             StopPlayerTimer();
         }
         else
         {
+            // 切换宿主后的进度恢复尚未完成：等加载就绪并 Seek 后再播放，避免从 0 开始
+            if (_videoRestoreTimer != null)
+            {
+                _restorePlayAfterSeek = true;
+                IsPlayerPlaying = true;
+                return;
+            }
+
             // 如果已经在视频末尾（尤其是短视频播放完毕后），点击播放时自动 Seek(0) 循环重播
             if (PlayerDuration > 0 && (PlayerCurrentTime >= PlayerDuration - 0.05 || _videoPlayer.IsEnded()))
             {
@@ -1077,44 +1333,125 @@ public partial class ToolsViewModel : ObservableObject
             return;
         }
 
+        // 标记模式：标记作为切分点，0 秒与结尾自动作为首尾边界
+        IReadOnlyList<(double StartSec, double EndSec)>? markerSegments = null;
+        if (IsMarkerMode)
+        {
+            markerSegments = VideoCutService.BuildMarkerSegments(VideoMarkers, PlayerDuration);
+            if (markerSegments.Count == 0)
+            {
+                VideoStatusText = "标记模式：请先添加至少一个标记，并等待视频时长解析完成";
+                return;
+            }
+        }
+
         IsVideoCutting = true;
         VideoProgress = 0.0;
-        VideoStatusText = $"正在截取当前视频: {targetItem.FileName}...";
+        VideoStatusText = markerSegments != null
+            ? $"正在按 {VideoMarkers.Count} 个标记切分 {markerSegments.Count} 段视频: {targetItem.FileName}..."
+            : $"正在截取当前视频: {targetItem.FileName}...";
         targetItem.StatusText = "正在截取...";
         _cts?.Dispose();
         _cts = new CancellationTokenSource();
 
-        var options = new VideoCutOptions
-        {
-            StartTimeText = VideoStartTime,
-            EndTimeText = VideoEndTime,
-            Fps = VideoFps,
-            OutputConfig = new ToolOutputConfig
-            {
-                OutputToSourceDirectory = VideoOutputToSourceDir,
-                CustomOutputDir = VideoCustomOutputDir,
-                Suffix = VideoSuffix,
-                OverwriteExisting = VideoOverwrite,
-                MaxCores = CpuSchedulingHelper.ClampCores(VideoCpuCores)
-            }
-        };
-
         try
         {
-            VideoProgress = 30.0;
-            var result = await VideoCutService.CutSingleVideoAsync(targetItem.FilePath, options, _cts.Token);
-            VideoProgress = 100.0;
-
-            targetItem.IsSuccess = result.Success;
-            if (result.Success)
+            if (markerSegments != null)
             {
-                targetItem.StatusText = $"成功 ({result.ActualDurationUs / 1000.0 / 1000.0:F2}s)";
-                VideoStatusText = $"截取成功！已极速无损导出至: {Path.GetFileName(result.DestinationPath)}";
+                int total = markerSegments.Count;
+                int successCount = 0;
+                string? firstError = null;
+
+                for (int i = 0; i < total; i++)
+                {
+                    _cts.Token.ThrowIfCancellationRequested();
+
+                    var (segStart, segEnd) = markerSegments[i];
+                    VideoProgress = (double)i / total * 100.0;
+                    VideoStatusText = $"正在切分第 {i + 1}/{total} 段（{NativeVideoPlayer.FormatSeconds(segStart)} → {NativeVideoPlayer.FormatSeconds(segEnd)}）...";
+
+                    var segOptions = new VideoCutOptions
+                    {
+                        StartTimeText = NativeVideoPlayer.FormatSeconds(segStart),
+                        EndTimeText = NativeVideoPlayer.FormatSeconds(segEnd),
+                        Fps = VideoFps,
+                        OutputConfig = new ToolOutputConfig
+                        {
+                            OutputToSourceDirectory = VideoOutputToSourceDir,
+                            CustomOutputDir = VideoCustomOutputDir,
+                            Suffix = $"{VideoSuffix}_{i + 1}",
+                            OverwriteExisting = VideoOverwrite,
+                            MaxCores = CpuSchedulingHelper.ClampCores(VideoCpuCores)
+                        }
+                    };
+
+                    var segResult = await VideoCutService.CutSingleVideoAsync(targetItem.FilePath, segOptions, _cts.Token);
+                    if (segResult.Success)
+                    {
+                        successCount++;
+                    }
+                    else
+                    {
+                        firstError ??= segResult.ErrorMessage;
+                    }
+                }
+
+                VideoProgress = 100.0;
+                targetItem.IsSuccess = successCount == total;
+                if (successCount == total)
+                {
+                    targetItem.StatusText = $"成功（{total} 段）";
+                    VideoStatusText = $"已按 {VideoMarkers.Count} 个标记导出 {total} 段视频（无损秒切）";
+                }
+                else
+                {
+                    targetItem.StatusText = $"部分失败（{successCount}/{total}）";
+                    VideoStatusText = $"标记切分完成 {successCount}/{total} 段，失败原因: {firstError}";
+                }
             }
             else
             {
-                targetItem.StatusText = $"失败: {result.ErrorMessage}";
-                VideoStatusText = $"截取失败: {result.ErrorMessage}";
+                var options = new VideoCutOptions
+                {
+                    StartTimeText = VideoStartTime,
+                    EndTimeText = VideoEndTime,
+                    Fps = VideoFps,
+                    OutputConfig = new ToolOutputConfig
+                    {
+                        OutputToSourceDirectory = VideoOutputToSourceDir,
+                        CustomOutputDir = VideoCustomOutputDir,
+                        Suffix = VideoSuffix,
+                        OverwriteExisting = VideoOverwrite,
+                        MaxCores = CpuSchedulingHelper.ClampCores(VideoCpuCores)
+                    }
+                };
+
+                VideoProgress = 30.0;
+                var result = await VideoCutService.CutSingleVideoAsync(targetItem.FilePath, options, _cts.Token);
+                VideoProgress = 100.0;
+
+                targetItem.IsSuccess = result.Success;
+                if (result.Success)
+                {
+                    targetItem.StatusText = $"成功 ({result.ActualDurationUs / 1000.0 / 1000.0:F2}s)";
+                    VideoStatusText = $"截取成功！已极速无损导出至: {Path.GetFileName(result.DestinationPath)}";
+                }
+                else
+                {
+                    targetItem.StatusText = $"失败: {result.ErrorMessage}";
+                    VideoStatusText = $"截取失败: {result.ErrorMessage}";
+                }
+            }
+
+            // 切分成功后按开关把该视频移出待切分队列（失败/取消时保留，便于重试）
+            if (AutoRemoveCompletedVideoFiles && targetItem.IsSuccess && VideoFiles.Contains(targetItem))
+            {
+                if (ReferenceEquals(SelectedVideoFile, targetItem))
+                {
+                    SelectedVideoFile = null;
+                }
+                VideoFiles.Remove(targetItem);
+                VideoStatusText += "（已自动从队列移除）";
             }
         }
         catch (OperationCanceledException)

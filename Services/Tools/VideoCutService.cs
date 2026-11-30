@@ -105,6 +105,49 @@ public static class VideoCutService
     }
 
     /// <summary>
+    /// 按标记点把视频划分为多个切分段：标记作为切分点，0 秒与视频结尾自动作为首尾边界。
+    /// 非法/越界/重复（间隔 ≤ 0.05 秒）的标记会被忽略。
+    /// </summary>
+    public static IReadOnlyList<(double StartSec, double EndSec)> BuildMarkerSegments(
+        IEnumerable<double>? markers,
+        double durationSec)
+    {
+        if (durationSec <= 0.05 || double.IsNaN(durationSec) || double.IsInfinity(durationSec))
+        {
+            return Array.Empty<(double, double)>();
+        }
+
+        var points = new List<double> { 0, durationSec };
+        if (markers != null)
+        {
+            foreach (double marker in markers)
+            {
+                if (double.IsNaN(marker) || double.IsInfinity(marker)) continue;
+                if (marker <= 0.05 || marker >= durationSec - 0.05) continue;
+                points.Add(marker);
+            }
+        }
+
+        points.Sort();
+
+        var boundaries = new List<double>(points.Count);
+        foreach (double point in points)
+        {
+            if (boundaries.Count == 0 || point - boundaries[^1] > 0.05)
+            {
+                boundaries.Add(point);
+            }
+        }
+
+        var segments = new List<(double StartSec, double EndSec)>(Math.Max(0, boundaries.Count - 1));
+        for (int i = 0; i < boundaries.Count - 1; i++)
+        {
+            segments.Add((boundaries[i], boundaries[i + 1]));
+        }
+        return segments;
+    }
+
+    /// <summary>
     /// 截取单个视频文件（零重编码极速流式复制）
     /// </summary>
     public static async Task<VideoCutResult> CutSingleVideoAsync(

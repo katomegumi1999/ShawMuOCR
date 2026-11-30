@@ -76,6 +76,49 @@ public class VideoCutServiceTests
         }
     }
 
+    [Fact]
+    public void BuildMarkerSegments_SortsMarkersAndAddsImplicitBoundaries()
+    {
+        double[] markers = { 20, 5, 10 };
+
+        var segments = VideoCutService.BuildMarkerSegments(markers, 30);
+
+        Assert.Equal(4, segments.Count);
+        Assert.Equal((0.0, 5.0), segments[0]);
+        Assert.Equal((5.0, 10.0), segments[1]);
+        Assert.Equal((10.0, 20.0), segments[2]);
+        Assert.Equal((20.0, 30.0), segments[3]);
+    }
+
+    [Fact]
+    public void BuildMarkerSegments_IgnoresInvalidAndDuplicateMarkers()
+    {
+        double[] markers = { -3, 0, 0.02, 10, 10.01, 25, 30, 40, double.NaN };
+
+        var segments = VideoCutService.BuildMarkerSegments(markers, 30);
+
+        Assert.Equal(3, segments.Count);
+        Assert.Equal((0.0, 10.0), segments[0]);
+        Assert.Equal((10.0, 25.0), segments[1]);
+        Assert.Equal((25.0, 30.0), segments[2]);
+    }
+
+    [Fact]
+    public void BuildMarkerSegments_NoMarkers_ReturnsWholeVideo()
+    {
+        var segments = VideoCutService.BuildMarkerSegments(Array.Empty<double>(), 12.5);
+
+        Assert.Single(segments);
+        Assert.Equal((0.0, 12.5), segments[0]);
+    }
+
+    [Fact]
+    public void BuildMarkerSegments_UnknownDuration_ReturnsEmpty()
+    {
+        Assert.Empty(VideoCutService.BuildMarkerSegments(new[] { 5.0 }, 0));
+        Assert.Empty(VideoCutService.BuildMarkerSegments(new[] { 5.0 }, double.NaN));
+    }
+
     [Theory]
     [InlineData(0.0, "00:00:00.000")]
     [InlineData(65.5, "00:01:05.500")]

@@ -81,6 +81,30 @@ public partial class ToolsPageView : UserControl
         VideoPlayerFloatingWindow.CloseFloating();
     }
 
+    private void OnVideoMarkerTimelineSeekRequested(object? sender, double seconds)
+    {
+        Vm?.SeekPlayer(seconds);
+    }
+
+    private void OnVideoMarkerTimeLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is TextBox { DataContext: VideoMarkerItem marker })
+        {
+            Vm?.CommitVideoMarkerTimeCommand.Execute(marker);
+        }
+    }
+
+    private void OnVideoMarkerTimeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+
+        if (sender is TextBox { DataContext: VideoMarkerItem marker })
+        {
+            Vm?.CommitVideoMarkerTimeCommand.Execute(marker);
+        }
+        e.Handled = true;
+    }
+
     private void OnImageConvertCardClick(object? sender, PointerPressedEventArgs e)
     {
         Vm?.OpenImageConvertCommand.Execute(null);

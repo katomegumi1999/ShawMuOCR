@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -159,6 +158,12 @@ public sealed class BatchOcrProcessor
         _logger?.Info($"批量 OCR 转换任务结束: 总计 {totalCount} 项，完成 {completedCount} 项");
     }
 
+    /// <summary>
+    /// 一份文件的识别结果：<see cref="Text"/> 供 TXT/Word 使用（应用文字排版方案），
+    /// <see cref="XlsxText"/> 仅在 Excel 分列模式下生成（逐行 + 制表符），为空时回退到 Text。
+    /// </summary>
+    private readonly record struct BatchTextResult(string Text, string? XlsxText);
+
     private async Task ProcessSingleItemAsync(
         BatchOcrItemViewModel item,
         BatchOcrOptions options,
@@ -180,26 +185,26 @@ public sealed class BatchOcrProcessor
         try
         {
             string ext = Path.GetExtension(item.FilePath).ToLowerInvariant();
-            string recognizedText;
+            BatchTextResult recognized;
 
             if (ext == ".pdf")
             {
-                recognizedText = await ProcessPdfFileAsync(item, options, enginePool, lease, cancellationToken);
+                recognized = await ProcessPdfFileAsync(item, options, enginePool, lease, cancellationToken);
             }
             else
             {
-                recognizedText = await ProcessImageFileAsync(item, options, enginePool, lease, cancellationToken);
+                recognized = await ProcessImageFileAsync(item, options, enginePool, lease, cancellationToken);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
 
             // 执行多格式文件导出
             RunOnUI(() => item.MarkProcessing("正在导出转换文件..."));
-            await ExportResultFilesAsync(item, recognizedText, options, cancellationToken);
+            await ExportResultFilesAsync(item, recognized, options, cancellationToken);
 
             sw.Stop();
-            RunOnUI(() => item.MarkCompleted(recognizedText, sw.Elapsed));
-            LogProduced?.Invoke($"✓ 完成: {item.FileName} ({recognizedText.Length} 字, {sw.Elapsed.TotalSeconds:F1}s)");
+            RunOnUI(() => item.MarkCompleted(recognized.Text, sw.Elapsed));
+            LogProduced?.Invoke($"✓ 完成: {item.FileName} ({recognized.Text.Length} 字, {sw.Elapsed.TotalSeconds:F1}s)");
         }
         catch (OperationCanceledException)
         {
@@ -214,7 +219,7 @@ public sealed class BatchOcrProcessor
         }
     }
 
-    private async Task<string> ProcessImageFileAsync(
+    private async Task<BatchTextResult> ProcessImageFileAsync(
         BatchOcrItemViewModel item,
         BatchOcrOptions options,
         OcrEnginePool enginePool,
@@ -261,11 +266,24 @@ public sealed class BatchOcrProcessor
             });
 
             // 即使不分列也用批量自己的 sorter 重排，避免退回引擎内绑定截图配置的 Text。
-            string text = result.Blocks.Count > 0
-                ? _textSorter.SortAndFormat(result.Blocks, separateColumns: options.SplitColumnsByBlocks)
-                : (result.Text ?? string.Empty);
+            string text;
+            string? xlsxText = null;
+            if (result.Blocks.Count > 0)
+            {
+                text = _textSorter.SortAndFormat(result.Blocks, separateColumns: false);
 
-            return text;
+                // Excel 分列单独格式化：制表符只进入 XLSX，不污染 TXT/Word
+                if (options.SplitColumnsByBlocks && options.ExportXlsx)
+                {
+                    xlsxText = _textSorter.SortAndFormat(result.Blocks, separateColumns: true);
+                }
+            }
+            else
+            {
+                text = result.Text ?? string.Empty;
+            }
+
+            return new BatchTextResult(text, xlsxText);
         }
         finally
         {
@@ -273,7 +291,7 @@ public sealed class BatchOcrProcessor
         }
     }
 
-    private async Task<string> ProcessPdfFileAsync(
+    private async Task<BatchTextResult> ProcessPdfFileAsync(
         BatchOcrItemViewModel item,
         BatchOcrOptions options,
         OcrEnginePool enginePool,
@@ -284,6 +302,9 @@ public sealed class BatchOcrProcessor
         try
         {
             var sb = new StringBuilder();
+            // Excel 分列使用独立文本，避免制表符进入 TXT/Word
+            bool needXlsxText = options.SplitColumnsByBlocks && options.ExportXlsx;
+            StringBuilder? xlsxSb = needXlsxText ? new StringBuilder() : null;
             int maskedImageCount = 0;
             int skippedImageCount = 0;
             int undecodedImageCount = 0;
@@ -326,10 +347,12 @@ public sealed class BatchOcrProcessor
                         : Array.Empty<PdfTextLayerMasker.Box>();
 
                     sb.AppendLine($"--- 第 {pageNum} 页 ---");
+                    xlsxSb?.AppendLine($"--- 第 {pageNum} 页 ---");
 
                     if (hasTextLayer)
                     {
                         sb.AppendLine(pageText);
+                        xlsxSb?.AppendLine(pageText);
                     }
 
                     bool anyImageDecoded = false;
@@ -341,7 +364,7 @@ public sealed class BatchOcrProcessor
                             cancellationToken.ThrowIfCancellationRequested();
                             try
                             {
-                                using var rawBmp = DecodePdfImage(img);
+                                using var rawBmp = PdfImageDecoder.Decode(img);
                                 if (rawBmp == null)
                                 {
                                     undecodedImageCount++;
@@ -391,12 +414,23 @@ public sealed class BatchOcrProcessor
                                 if (ocrRes.IsSuccess)
                                 {
                                     string pageTextFormatted = ocrRes.Blocks.Count > 0
-                                        ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: options.SplitColumnsByBlocks)
+                                        ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: false)
                                         : (ocrRes.Text ?? string.Empty);
 
                                     if (!string.IsNullOrWhiteSpace(pageTextFormatted))
                                     {
                                         sb.AppendLine(pageTextFormatted);
+
+                                        if (xlsxSb != null)
+                                        {
+                                            string xlsxFormatted = ocrRes.Blocks.Count > 0
+                                                ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: true)
+                                                : (ocrRes.Text ?? string.Empty);
+                                            if (!string.IsNullOrWhiteSpace(xlsxFormatted))
+                                            {
+                                                xlsxSb.AppendLine(xlsxFormatted);
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -436,12 +470,23 @@ public sealed class BatchOcrProcessor
                                 if (ocrRes.IsSuccess)
                                 {
                                     string renderedText = ocrRes.Blocks.Count > 0
-                                        ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: options.SplitColumnsByBlocks)
+                                        ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: false)
                                         : (ocrRes.Text ?? string.Empty);
 
                                     if (!string.IsNullOrWhiteSpace(renderedText))
                                     {
                                         sb.AppendLine(renderedText);
+
+                                        if (xlsxSb != null)
+                                        {
+                                            string xlsxFormatted = ocrRes.Blocks.Count > 0
+                                                ? _textSorter.SortAndFormat(ocrRes.Blocks, separateColumns: true)
+                                                : (ocrRes.Text ?? string.Empty);
+                                            if (!string.IsNullOrWhiteSpace(xlsxFormatted))
+                                            {
+                                                xlsxSb.AppendLine(xlsxFormatted);
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -449,10 +494,12 @@ public sealed class BatchOcrProcessor
                         else
                         {
                             sb.AppendLine($"[该页无法渲染为图像：{renderError}]");
+                            xlsxSb?.AppendLine($"[该页无法渲染为图像：{renderError}]");
                         }
                     }
 
                     sb.AppendLine();
+                    xlsxSb?.AppendLine();
                 }
             }, cancellationToken);
 
@@ -473,62 +520,12 @@ public sealed class BatchOcrProcessor
                 LogProduced?.Invoke($"  ↳ {summary}");
             }
 
-            return sb.ToString().Trim();
+            return new BatchTextResult(sb.ToString().Trim(), xlsxSb?.ToString().Trim());
         }
         finally
         {
             enginePool.Return(engine);
         }
-    }
-
-    /// <summary>
-    /// 解码 PDF 内嵌图片。部分生成器会写成 Filter=[/FlateDecode, /DCTDecode]：
-    /// RawBytes 是 zlib 压缩后的 JPEG，PdfPig 的 TryGetPng 与 SkiaSharp 都无法直接解码，
-    /// 这类页面原先会被静默跳过，导致整份 PDF“什么都识别不出来”。
-    /// </summary>
-    private static SKBitmap? DecodePdfImage(IPdfImage image)
-    {
-        try
-        {
-            if (image.TryGetPng(out var png) && png is { Length: > 0 })
-            {
-                var pngBitmap = SKBitmap.Decode(png);
-                if (pngBitmap != null) return pngBitmap;
-            }
-
-            var raw = image.RawBytes.ToArray();
-            if (raw.Length == 0) return null;
-
-            try
-            {
-                var direct = SKBitmap.Decode(raw);
-                if (direct != null) return direct;
-            }
-            catch
-            {
-                // 非 Skia 可直接识别的编码，继续尝试解压
-            }
-
-            // zlib 头 0x78：先 FlateDecode 再交给 Skia 解码（通常是 DCTDecode 的 JPEG）
-            if (raw.Length > 2 && raw[0] == 0x78)
-            {
-                using var input = new MemoryStream(raw);
-                using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-                using var output = new MemoryStream();
-                zlib.CopyTo(output);
-                var inflated = output.ToArray();
-                if (inflated.Length > 0)
-                {
-                    return SKBitmap.Decode(inflated);
-                }
-            }
-        }
-        catch
-        {
-            // 解码失败由调用方按“无法解码”处理
-        }
-
-        return null;
     }
 
     /// <summary>收集文字层字符在页面上的占位矩形，用于把对应区域从内嵌图片中抹掉。</summary>
@@ -570,7 +567,7 @@ public sealed class BatchOcrProcessor
 
     private async Task ExportResultFilesAsync(
         BatchOcrItemViewModel item,
-        string recognizedText,
+        BatchTextResult recognized,
         BatchOcrOptions options,
         CancellationToken cancellationToken)
     {
@@ -597,21 +594,21 @@ public sealed class BatchOcrProcessor
         if (options.ExportTxt)
         {
             string txtPath = Path.Combine(outDir, $"{baseName}{suffix}.txt");
-            await BatchExportHelper.ExportTxtAsync(recognizedText, txtPath, cancellationToken);
+            await BatchExportHelper.ExportTxtAsync(recognized.Text, txtPath, cancellationToken);
             RunOnUI(() => item.AddGeneratedFile(txtPath));
         }
 
         if (options.ExportXlsx)
         {
             string xlsxPath = Path.Combine(outDir, $"{baseName}{suffix}.xlsx");
-            await BatchExportHelper.ExportXlsxAsync(recognizedText, xlsxPath, cancellationToken);
+            await BatchExportHelper.ExportXlsxAsync(recognized.XlsxText ?? recognized.Text, xlsxPath, cancellationToken);
             RunOnUI(() => item.AddGeneratedFile(xlsxPath));
         }
 
         if (options.ExportDocx)
         {
             string docxPath = Path.Combine(outDir, $"{baseName}{suffix}.docx");
-            await BatchExportHelper.ExportDocxAsync(recognizedText, docxPath, cancellationToken);
+            await BatchExportHelper.ExportDocxAsync(recognized.Text, docxPath, cancellationToken);
             RunOnUI(() => item.AddGeneratedFile(docxPath));
         }
     }

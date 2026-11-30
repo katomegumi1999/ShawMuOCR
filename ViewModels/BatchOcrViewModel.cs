@@ -164,7 +164,9 @@ public partial class BatchOcrViewModel : ViewModelBase
     public string SelectedTextLayoutModeDescription =>
         (SelectedTextLayoutOption?.Description
          ?? OcrTextLayoutModes.GetDescription(OcrTextLayoutMode.SmartParagraph))
-        + (SplitColumnsByBlocks ? "（当前开启按检测框分列，此方案不生效）" : string.Empty);
+        + (SplitColumnsByBlocks
+            ? "（该方案作用于 TXT/Word；Excel 仍按检测框分列）"
+            : string.Empty);
 
     partial void OnSelectedTextLayoutOptionChanged(OcrTextLayoutOption? value)
     {
@@ -651,6 +653,12 @@ public partial class BatchOcrViewModel : ViewModelBase
         AddLog(IsGpuAccelerated
             ? $"🚀 开始批量转换: 共 {targetItems.Count} 项 | GPU并发: {MaxCores}路 | 占空比限流: {CpuLimitPercent}%"
             : $"🚀 开始批量转换: 共 {targetItems.Count} 项 | CPU并发: {MaxCores}核 | CPU限流: {CpuLimitPercent}%");
+        string layoutLabel = SelectedTextLayoutOption?.DisplayName ?? "智能分段";
+        if (SplitColumnsByBlocks)
+        {
+            layoutLabel += "（TXT/Word 应用排版；Excel 按检测框分列）";
+        }
+        AddLog($"  排版方案: {layoutLabel}");
         StartCpuMonitoring();
 
         var totalSw = Stopwatch.StartNew();

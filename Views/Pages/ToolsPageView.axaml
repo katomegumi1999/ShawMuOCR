@@ -587,15 +587,20 @@
                             <StackPanel Spacing="10">
                                 <TextBlock Text="⏱️ 截取时间段设定" FontWeight="SemiBold" FontSize="13" />
 
-                                <Grid ColumnDefinitions="Auto,*">
+                                <Grid ColumnDefinitions="Auto,*" IsEnabled="{Binding !IsMarkerMode}">
                                     <TextBlock Grid.Column="0" Text="开始时间" FontSize="12" VerticalAlignment="Center" Width="70" />
                                     <TextBox Grid.Column="1" Text="{Binding VideoStartTime}" PlaceholderText="例如 00:00:00 或 00:00 或 10.5" />
                                 </Grid>
 
-                                <Grid ColumnDefinitions="Auto,*">
+                                <Grid ColumnDefinitions="Auto,*" IsEnabled="{Binding !IsMarkerMode}">
                                     <TextBlock Grid.Column="0" Text="结束时间" FontSize="12" VerticalAlignment="Center" Width="70" />
                                     <TextBox Grid.Column="1" Text="{Binding VideoEndTime}" PlaceholderText="例如 00:01:30 或 01:30 或 90" />
                                 </Grid>
+
+                                <TextBlock Text="当前为标记模式：开始/结束时间不参与切分，改由下方标记时间轴决定。"
+                                           IsVisible="{Binding IsMarkerMode}"
+                                           FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
                                 <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="10,8">
                                     <TextBlock Text="💡 切片由自研 Rust 核心按 IDR 关键帧直接提取媒体字节，零重编码秒级导出，画质 100% 无损。"
@@ -727,6 +732,79 @@
                                                 Command="{Binding SetCurrentTimeToEndCommand}" />
                                     </Grid>
                                 </StackPanel>
+
+                                <!-- 标记模式：时间轴定位 + 多标记多段切分 -->
+                                <Border Classes="ConfigSection">
+                                    <StackPanel Spacing="8">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <CheckBox Grid.Column="0"
+                                                      Content="🏷️ 标记模式（按标记切分为多段）"
+                                                      IsChecked="{Binding IsMarkerMode}"
+                                                      FontWeight="SemiBold" FontSize="12.5"
+                                                      VerticalAlignment="Center"
+                                                      ToolTip.Tip="开启后，开始切分将按标记点输出多段视频；关闭时仍按开始/结束时间单段截取" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                                <Button Content="➕ 添加标记" Padding="8,4" FontSize="11"
+                                                        IsEnabled="{Binding HasLoadedVideo}"
+                                                        ToolTip.Tip="把当前播放时刻添加为切分标记"
+                                                        Command="{Binding AddVideoMarkerCommand}" />
+                                                <Button Content="↩ 撤销" Padding="8,4" FontSize="11"
+                                                        IsEnabled="{Binding HasVideoMarkers}"
+                                                        ToolTip.Tip="移除最后一个标记"
+                                                        Command="{Binding RemoveLastVideoMarkerCommand}" />
+                                                <Button Content="🗑 清除" Padding="8,4" FontSize="11"
+                                                        IsEnabled="{Binding HasVideoMarkers}"
+                                                        ToolTip.Tip="清除全部标记"
+                                                        Command="{Binding ClearVideoMarkersCommand}" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <views:VideoMarkerTimeline Height="52"
+                                                                   Duration="{Binding PlayerDuration}"
+                                                                   Position="{Binding PlayerCurrentTime}"
+                                                                   Markers="{Binding VideoMarkers}"
+                                                                   SeekRequested="OnVideoMarkerTimelineSeekRequested" />
+
+                                        <TextBlock Text="{Binding MarkerSummaryText}" FontSize="11"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+                                        <!-- 已标记点队列：可直接修改时间或单独移除 -->
+                                        <Border IsVisible="{Binding HasVideoMarkers}"
+                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                                CornerRadius="6" Padding="8,6">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="🏷️ 已标记点队列（修改时间后按回车或点击其他区域生效）"
+                                                           FontSize="11.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           TextWrapping="Wrap" />
+                                                <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                                                    <ItemsControl ItemsSource="{Binding VideoMarkerItems}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:VideoMarkerItem">
+                                                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2">
+                                                                    <TextBlock Grid.Column="0" Text="🏷️" FontSize="11"
+                                                                               Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                                    <TextBox Grid.Column="1" Text="{Binding TimeText}"
+                                                                             FontSize="11.5" Padding="6,3"
+                                                                             FontFamily="Consolas, monospace"
+                                                                             ToolTip.Tip="可直接输入新的标记时间，例如 00:01:20 或 80"
+                                                                             LostFocus="OnVideoMarkerTimeLostFocus"
+                                                                             KeyDown="OnVideoMarkerTimeKeyDown" />
+                                                                    <Button Grid.Column="2" Content="移除" Padding="8,3" FontSize="11"
+                                                                            Margin="6,0,0,0"
+                                                                            ToolTip.Tip="从标记点队列中移除该标记"
+                                                                            Command="{Binding $parent[UserControl].((vm:ToolsViewModel)DataContext).RemoveVideoMarkerCommand}"
+                                                                            CommandParameter="{Binding}" />
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
 
@@ -749,6 +827,10 @@
                                 </Grid>
 
                                 <CheckBox Content="若同名文件自动追加 _1, _2 避让" IsChecked="{Binding !VideoOverwrite}" />
+
+                                <CheckBox Content="自动移除已完成"
+                                          IsChecked="{Binding AutoRemoveCompletedVideoFiles}"
+                                          ToolTip.Tip="切分成功后自动把该视频从待切分队列中移除，失败项保留便于重试（默认开启）" />
 
                                 <Grid ColumnDefinitions="Auto,*,Auto">
                                     <TextBlock Grid.Column="0" Text="CPU 并发核心" FontSize="12" VerticalAlignment="Center" Width="85" />

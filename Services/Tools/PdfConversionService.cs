@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using ShawMuOCR.Core.OCR;
 using ShawMuOCR.Core.Scheduling;
 using ShawMuOCR.Core.Tools;
 using ShawMuOCR.Services.Pdf;
@@ -122,15 +123,36 @@ public static class PdfConversionService
 
                         // 核心：PdfPig 的 PdfDocument 是非线程安全的，每个并行 Task 独立打开实例，兼具多核极速并发与绝对线程安全
                         using var document = PdfDocument.Open(pdfFilePath);
-                        var rendered = PdfPageRenderer.TryRenderPage(document, currentPage, out string? renderError);
-                        if (rendered == null || rendered.IsNull)
+                        var page = document.GetPage(currentPage);
+
+                        // 整页扫描图优先直接解码内嵌原图，避开特殊滤镜下栅格化输出空白的问题
+                        SKBitmap pageBitmap;
+                        var decodedPageImage = PdfImageDecoder.TryDecodeLargestPageImage(page);
+                        if (decodedPageImage != null)
                         {
-                            throw new InvalidOperationException(renderError ?? $"第 {currentPage} 页渲染失败");
+                            try
+                            {
+                                int rotation = ImageOrientationHelper.ResolvePdfRotation((int)page.Rotation.Value, ImageRotationMode.Auto);
+                                pageBitmap = ImageOrientationHelper.Rotate(decodedPageImage, rotation);
+                            }
+                            finally
+                            {
+                                decodedPageImage.Dispose();
+                            }
+                        }
+                        else
+                        {
+                            var rendered = PdfPageRenderer.TryRenderPage(document, currentPage, out string? renderError);
+                            if (rendered == null || rendered.IsNull)
+                            {
+                                throw new InvalidOperationException(renderError ?? $"第 {currentPage} 页渲染失败");
+                            }
+                            pageBitmap = rendered;
                         }
 
-                        using (rendered)
+                        using (pageBitmap)
                         {
-                            using var img = SKImage.FromBitmap(rendered);
+                            using var img = SKImage.FromBitmap(pageBitmap);
                             using var data = img.Encode(skFormat, Math.Clamp(options.Quality, 1, 100));
                             using var fs = File.Create(outPath);
                             data.SaveTo(fs);
@@ -425,15 +447,34 @@ public static class PdfConversionService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var rendered = PdfPageRenderer.TryRenderPage(document, pageNum, out string? _);
-            if (rendered != null && !rendered.IsNull)
+            var page = document.GetPage(pageNum);
+
+            // 扫描件优先复用内嵌原图，避免特殊滤镜下栅格化渲染出空白页
+            SKBitmap? pageBitmap = null;
+            var decodedPageImage = PdfImageDecoder.TryDecodeLargestPageImage(page);
+            if (decodedPageImage != null)
             {
-                using (rendered)
+                try
                 {
-                    using var bitmapImage = SKImage.FromBitmap(rendered);
+                    int rotation = ImageOrientationHelper.ResolvePdfRotation((int)page.Rotation.Value, ImageRotationMode.Auto);
+                    pageBitmap = ImageOrientationHelper.Rotate(decodedPageImage, rotation);
+                }
+                finally
+                {
+                    decodedPageImage.Dispose();
+                }
+            }
+
+            pageBitmap ??= PdfPageRenderer.TryRenderPage(document, pageNum, out string? _);
+
+            if (pageBitmap != null && !pageBitmap.IsNull)
+            {
+                using (pageBitmap)
+                {
+                    using var bitmapImage = SKImage.FromBitmap(pageBitmap);
                     using var jpegData = bitmapImage.Encode(SKEncodedImageFormat.Jpeg, quality);
 
-                    using var canvas = pdfDoc.BeginPage(rendered.Width, rendered.Height);
+                    using var canvas = pdfDoc.BeginPage(pageBitmap.Width, pageBitmap.Height);
                     if (jpegData != null && jpegData.Size > 0)
                     {
                         // 用 JPEG 编码后的图像绘制，Skia 的 PDF 后端可以直接以 DCTDecode 内嵌，
