@@ -11,7 +11,7 @@
 - **UI 框架**：Avalonia UI 12.1.3 (FluentTheme, 纯托管跨平台 XAML)
 - **MVVM 库**：CommunityToolkit.Mvvm 8.4.2 (基于 Source Generators 的 `[ObservableProperty]`, `[RelayCommand]`)
 - **图形与排版**：SkiaSharp (高性能 2D 绘图与位图操作), PdfPig (纯托管多页 PDF 解析)
-- **OCR 推理底座**：`Sdcb.SimdPaddleOCR 2.0.0` (支持 x64 AVX2/SIMD 纯 C# 神经网络计算与 Vulkan GPU 着色器加速推理)
+- **OCR 推理底座**：`Sdcb.SimdPaddleOCR 2.2.0` (支持 x64 AVX2/SIMD 纯 C# 神经网络计算与 Vulkan GPU 着色器加速推理)
 - **剪贴板同步底座 (MuClip)**：C# P/Invoke + 纯 Rust 高性能多线程引擎 (`Libs/x64/muclip_core.dll`)
 - **屏幕录制底座 (MuRecorder)**：C# P/Invoke + Rust 引擎（DXGI 桌面复制 / OpenH264 / MP4 封装 / WASAPI 音频，`Libs/x64/murecorder_core.dll`），Rust 工程独立在 `C:\Rust\MuRecorder`
 - **构建目标**：支持 Native AOT 提前编译，零未裁剪运行时依赖，毫秒级冷启动。
@@ -81,7 +81,8 @@ ShawMuOCR/
   - 原生直连 `vulkan-1.dll` (`vkEnumeratePhysicalDevices`) 枚举所有物理显卡并识别 **[独显]** / **[核显]** 类型；
   - **GPU 选择器显隐规则与反射调用保护铁律**：
     1. **显隐规则**：`SettingsViewModel.ShowGpuDeviceSelector` 在纯 `CPU` 模式下必须隐藏（`false`）；在 `GPU` 模式下当检测到物理显卡时显示（`true`）；在 `Auto` 模式下仅当 `PaddleOcrV6Engine.ProbeBackendInfo().AutoSelectsGpu == true` 时显示。
-    2. **反射与 Vulkan 设备生命周期保护**：`PaddleOcrV6Engine.SetSelectedGpuIndex` 必须提前校验 `deviceIndex` 合法性（越界或不在已枚举物理设备列表中直接安全 `return`），内层反射调用 `VkDevice.Create` 与构造函数初始化必须包裹 `try-catch` 兜底，且已创建的 `VkDevice` 实例需缓存复用（严禁在旧 `PaddleOcrAll` 引擎仍持有 `VkBuffer`/`VkPipeline` 时直接销毁底层 `VkDevice` 导致 `0xC0000005` 原生闪退）；`SettingsViewModel.OnSelectedGpuIndexChanged` 同样必须包裹 `try-catch` 并通过 `StatusMessage` 反馈异常。
+    2. **反射与 Vulkan 设备生命周期保护**：`PaddleOcrV6Engine.SetSelectedGpuIndex` 必须提前校验 `deviceIndex` 合法性（越界或不在已枚举物理设备列表中直接安全 `return`），内层反射调用 `VkDevice.Create` 与后端构造必须包裹 `try-catch` 兜底；切换显卡时新建后端实例并接管 `VkBackend.s_default` 与 `OcrSessionFactory` 的 Lazy 缓存，旧 `VkDevice` 严禁直接 `Dispose`（否则旧 `PaddleOcrAll` 仍持有 `VkBuffer`/`VkPipeline` 时会触发 `0xC0000005` 原生闪退）；`SettingsViewModel.OnSelectedGpuIndexChanged` 同样必须包裹 `try-catch` 并通过 `StatusMessage` 反馈异常。
+    3. **版本迁移坑**：`Sdcb.SimdPaddleOCR 2.2.0` 将 Vulkan 内部类型从 `Sdcb.SimdPaddleOCR.Backends.Vulkan.GpuBackend/VkDevice` 迁移到 `Sdcb.SimdOnnx.Backends.Vulkan.VkBackend/VkDevice`，且 Auto 判定阈值由 `SubgroupMin≥32` 改为 `CoopMat16 || SubgroupMin≥64`；升级依赖时若不同步反射类型名，会出现“检测不到 GPU、Auto 静默回落 CPU”的假故障。
   - 位图直通必须保持“零拷贝直通”（Zero-Copy Pixel Direct Pass），截图像素直接写入引擎，严禁二次缓冲复制。
 
 ### 3.5 Native AOT 裁剪安全性

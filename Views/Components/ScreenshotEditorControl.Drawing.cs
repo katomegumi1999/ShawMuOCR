@@ -90,6 +90,25 @@ public partial class ScreenshotEditorControl
         }
     }
 
+    /// <summary>
+    /// 判断指针是否落在已有标注要素或当前选中要素的变换手柄上。
+    /// 原位模式下用于让标注要素优先于整体选区平移获得拖拽。
+    /// </summary>
+    private bool IsPointerOverElementOrHandle(PointerEventArgs e)
+    {
+        if (_doc == null) return false;
+
+        var pt = e.GetPosition(DrawingOverlayCanvas);
+        if (_selectedElement != null && HitTestHandles(pt) != TransformMode.None)
+        {
+            return true;
+        }
+
+        float imgX = (float)(pt.X / _displayScale);
+        float imgY = (float)(pt.Y / _displayScale);
+        return _doc.HitTest(new SKPoint(imgX, imgY)) != null;
+    }
+
     private void OnCanvasPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (_doc == null) return;
@@ -127,8 +146,15 @@ public partial class ScreenshotEditorControl
             {
                 if (hit != InPlaceHitPart.Inside || _currentTool == EditorTool.Select)
                 {
-                    OnInPlaceCanvasPointerPressed(InPlaceCanvas, e);
-                    return;
+                    // 原位模式下优先命中标注要素：文字编辑中、选中框手柄、已有图元都交给画布处理，
+                    // 避免用户想拖动/修改标注时被整体选区平移抢走指针。
+                    bool preferElement = hit == InPlaceHitPart.Inside &&
+                                         (InlineTextBox.IsVisible || IsPointerOverElementOrHandle(e));
+                    if (!preferElement)
+                    {
+                        OnInPlaceCanvasPointerPressed(InPlaceCanvas, e);
+                        return;
+                    }
                 }
             }
         }
@@ -411,14 +437,23 @@ public partial class ScreenshotEditorControl
                 OnInPlaceCanvasPointerMoved(InPlaceCanvas, e);
                 return;
             }
-            var inPlacePt = e.GetPosition(InPlaceCanvas);
-            var hit = HitTestInPlaceHandles(inPlacePt);
-            if (hit != InPlaceHitPart.None)
+
+            // 正在拖动/缩放标注要素或画布平移时，不能被“选区内部平移”拦截
+            if (!_isTransforming && !_isPanning)
             {
-                if (hit != InPlaceHitPart.Inside || _currentTool == EditorTool.Select)
+                var inPlacePt = e.GetPosition(InPlaceCanvas);
+                var hit = HitTestInPlaceHandles(inPlacePt);
+                if (hit != InPlaceHitPart.None)
                 {
-                    UpdateInPlaceCursor(hit);
-                    return;
+                    if (hit != InPlaceHitPart.Inside || _currentTool == EditorTool.Select)
+                    {
+                        // 悬停在标注要素/手柄上时继续走画布逻辑，更新为要素对应的光标
+                        if (hit != InPlaceHitPart.Inside || !IsPointerOverElementOrHandle(e))
+                        {
+                            UpdateInPlaceCursor(hit);
+                            return;
+                        }
+                    }
                 }
             }
         }

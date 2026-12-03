@@ -42,11 +42,11 @@
                      BorderBrush="Transparent"
                      BorderThickness="0"
                      Padding="3,2"
-                     MinWidth="40"
+                     MinWidth="20"
                      MinHeight="26"
                      ZIndex="999"
                      FontFamily="Microsoft YaHei, Segoe UI, sans-serif"
-                     TextAlignment="Center"
+                     TextAlignment="Left"
                      VerticalContentAlignment="Center"
                      InputMethod.IsInputMethodEnabled="True" />
         </Canvas>

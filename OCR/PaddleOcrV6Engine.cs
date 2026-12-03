@@ -31,9 +31,9 @@ public sealed record OcrBackendProbeInfo(
         : AutoSelectsGpu
             ? (SupportsCoopMatrix
                 ? "支持硬件协作矩阵 (CoopMatrix)"
-                : $"支持 Wave{SubgroupMin} 子群并行 (SubgroupMin={SubgroupMin}≥32)")
+                : $"支持 Wave{SubgroupMin} 子群并行 (SubgroupMin={SubgroupMin}≥64)")
             : (HasVulkanDevice && !string.IsNullOrWhiteSpace(GpuDeviceName)
-                ? $"核显 {GpuDeviceName} 无协作矩阵且 SubgroupMin={SubgroupMin}<32，已自动优选 CPU（如需强制使用可切换至 GPU 加速或手动指定显卡）"
+                ? $"核显 {GpuDeviceName} 无协作矩阵且 SubgroupMin={SubgroupMin}<64，已自动优选 CPU（如需强制使用可切换至 GPU 加速或手动指定显卡）"
                 : "未检测到满足条件的 Vulkan GPU，已自动优选 CPU");
 }
 
@@ -67,7 +67,6 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
     private static OcrBackendProbeInfo? s_cachedProbeInfo;
     private static IReadOnlyList<DiscoveredGpuDevice>? s_cachedDiscoveredGpus;
     private static int s_currentSelectedGpuIndex = -1;
-    private static readonly Dictionary<int, object> s_deviceCache = new();
     private static readonly object s_probeLock = new();
     private readonly PaddleOcrAll _ocr;
     private readonly IOcrTextSorter _sorter;
@@ -255,10 +254,11 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
         return OcrBackend.Cpu;
     }
 
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods, "Sdcb.SimdPaddleOCR.Backends.Vulkan.GpuBackend", "Sdcb.SimdPaddleOCR")]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties, "Sdcb.SimdPaddleOCR.Backends.Vulkan.VkDevice", "Sdcb.SimdPaddleOCR")]
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "GpuBackend and VkDevice members are preserved via DynamicDependency")]
-    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "VkDevice members are preserved via DynamicDependency")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Sdcb.SimdOnnx.Backends.Vulkan.VkBackend", "Sdcb.SimdPaddleOCR")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Sdcb.SimdOnnx.Backends.Vulkan.VkDevice", "Sdcb.SimdPaddleOCR")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Sdcb.SimdOnnx.Backends.GpuDeviceInfo", "Sdcb.SimdPaddleOCR")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Vulkan 后端成员通过 DynamicDependency 显式保留")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Vulkan 后端成员通过 DynamicDependency 显式保留")]
     public static OcrBackendProbeInfo ProbeBackendInfo()
     {
         if (s_cachedProbeInfo != null)
@@ -276,35 +276,47 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
             try
             {
                 var asm = typeof(PaddleOcrAll).Assembly;
-                var gpuBackendType = asm.GetType("Sdcb.SimdPaddleOCR.Backends.Vulkan.GpuBackend");
-                if (gpuBackendType != null)
+                // 2.2.0 起 Vulkan 后端内部类型迁移到 Sdcb.SimdOnnx.Backends.Vulkan，不能再引用旧命名空间。
+                var vkBackendType = asm.GetType("Sdcb.SimdOnnx.Backends.Vulkan.VkBackend");
+                if (vkBackendType != null)
                 {
                     var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
-                    var usesGpuMethod = gpuBackendType.GetMethod("UsesGpu", flags);
-                    var tryGetDeviceMethod = gpuBackendType.GetMethod("TryGetDevice", flags);
+                    var instanceFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+                    var tryGetDefaultMethod = vkBackendType.GetMethod("TryGetDefault", flags);
 
-                    object? vkDevice = tryGetDeviceMethod?.Invoke(null, null);
-                    bool autoSelectsGpu = (s_currentSelectedGpuIndex >= 0 && vkDevice != null) ||
-                                          (usesGpuMethod?.Invoke(null, [OcrBackend.Auto]) is true);
-
-                    if (vkDevice != null)
+                    object? backend = null;
+                    bool hasBackend = false;
+                    if (tryGetDefaultMethod != null)
                     {
-                        var devType = vkDevice.GetType();
-                        var instFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-                        string? deviceName = devType.GetField("DeviceName", instFlags)?.GetValue(vkDevice) as string;
-                        bool coopGemm = devType.GetProperty("CoopGemm", instFlags)?.GetValue(vkDevice) is true;
-                        uint subgroupMin = devType.GetField("SubgroupMin", instFlags)?.GetValue(vkDevice) is uint sg ? sg : 0u;
+                        object?[] callArgs = [null];
+                        hasBackend = tryGetDefaultMethod.Invoke(null, callArgs) is true;
+                        backend = callArgs[0];
+                    }
 
-                        if (!autoSelectsGpu && s_currentSelectedGpuIndex < 0 && (coopGemm || subgroupMin >= 32))
+                    if (hasBackend && backend != null)
+                    {
+                        string? deviceName = vkBackendType.GetProperty("DeviceName", instanceFlags)?.GetValue(backend) as string;
+                        bool coopMatrix = false;
+                        uint subgroupMin = 0u;
+
+                        object? vkDevice = vkBackendType.GetField("Dev", instanceFlags)?.GetValue(backend);
+                        if (vkDevice != null)
                         {
-                            autoSelectsGpu = true;
+                            var devType = vkDevice.GetType();
+                            deviceName = devType.GetField("DeviceName", instanceFlags)?.GetValue(vkDevice) as string ?? deviceName;
+                            coopMatrix = devType.GetField("CoopMat16", instanceFlags)?.GetValue(vkDevice) is true;
+                            subgroupMin = devType.GetField("SubgroupMin", instanceFlags)?.GetValue(vkDevice) is uint sg ? sg : 0u;
                         }
+
+                        // 与 Sdcb.SimdPaddleOCR 2.2.0 的 Auto 决策保持一致：
+                        // 手动指定显卡时会强制走 Vulkan；Auto 则要求协作矩阵或 SubgroupMin>=64。
+                        bool autoSelectsGpu = s_currentSelectedGpuIndex >= 0 || coopMatrix || subgroupMin >= 64;
 
                         s_cachedProbeInfo = new OcrBackendProbeInfo(
                             AutoSelectsGpu: autoSelectsGpu,
                             HasVulkanDevice: true,
                             GpuDeviceName: deviceName,
-                            SupportsCoopMatrix: coopGemm,
+                            SupportsCoopMatrix: coopMatrix,
                             SubgroupMin: subgroupMin,
                             ManualSelectedGpuIndex: s_currentSelectedGpuIndex);
                         return s_cachedProbeInfo;
@@ -327,8 +339,7 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
         }
     }
 
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields, "Sdcb.SimdPaddleOCR.Backends.Vulkan.GpuBackend", "Sdcb.SimdPaddleOCR")]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties | DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods, "Sdcb.SimdPaddleOCR.Backends.Vulkan.VkDevice", "Sdcb.SimdPaddleOCR")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Sdcb.SimdOnnx.Backends.Vulkan.VkDevice", "Sdcb.SimdPaddleOCR")]
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Preserved via DynamicDependency")]
     [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Preserved via DynamicDependency")]
     public static IReadOnlyList<DiscoveredGpuDevice> EnumerateAllGpuDevices()
@@ -352,7 +363,7 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
                 try
                 {
                     var asm = typeof(PaddleOcrAll).Assembly;
-                    var vkDeviceType = asm.GetType("Sdcb.SimdPaddleOCR.Backends.Vulkan.VkDevice");
+                    var vkDeviceType = asm.GetType("Sdcb.SimdOnnx.Backends.Vulkan.VkDevice");
                     if (vkDeviceType != null)
                     {
                         var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
@@ -369,7 +380,7 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
                                 try
                                 {
                                     string? name = vkDeviceType.GetField("DeviceName", instFlags)?.GetValue(dev) as string;
-                                    bool coop = vkDeviceType.GetProperty("CoopGemm", instFlags)?.GetValue(dev) is true;
+                                    bool coop = vkDeviceType.GetField("CoopMat16", instFlags)?.GetValue(dev) is true;
                                     uint sg = vkDeviceType.GetField("SubgroupMin", instFlags)?.GetValue(dev) is uint s ? s : 0u;
                                     uint vendor = vkDeviceType.GetField("VendorId", instFlags)?.GetValue(dev) is uint v ? v : 0u;
 
@@ -500,17 +511,37 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
             Debug.WriteLine($"[PaddleOcrV6Engine] 原生枚举 Vulkan 物理显卡异常: {ex.Message}");
         }
 
-        // 将独显 (DeviceType == 2) 优先排在前面，核显排在后面，保持各自的原始物理 Index 不变
-        return list
+        // 2.2.0 的 VkDevice.Create(index) 索引语义：
+        // 第一轮只按独显 (DeviceType == 2) 计数；若没有独显，第二轮按所有非 CPU 设备计数。
+        // 这里把物理索引换算成实际可传给 Create(index) 的序号，否则多显卡机器会选错设备。
+        int discreteCount = list.Count(g => g.DeviceType == 2);
+        int discreteOrdinal = 0;
+        int nonCpuOrdinal = 0;
+        var indexed = new List<DiscoveredGpuDevice>(list.Count);
+        foreach (var g in list)
+        {
+            int selectableIndex = g.DeviceType == 2 && discreteCount > 0
+                ? discreteOrdinal++
+                : nonCpuOrdinal;
+            nonCpuOrdinal++;
+            indexed.Add(g with { Index = selectableIndex });
+        }
+
+        // 索引冲突时优先保留独显（此时 Create(index) 实际命中的就是独显）
+        return indexed
+            .GroupBy(g => g.Index)
+            .Select(grp => grp.OrderByDescending(x => x.IsDiscrete).First())
             .OrderByDescending(g => g.IsDiscrete)
             .ThenBy(g => g.Index)
             .ToList();
     }
 
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields, "Sdcb.SimdPaddleOCR.Backends.Vulkan.GpuBackend", "Sdcb.SimdPaddleOCR")]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicProperties | DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods, "Sdcb.SimdPaddleOCR.Backends.Vulkan.VkDevice", "Sdcb.SimdPaddleOCR")]
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Preserved via DynamicDependency")]
-    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Preserved via DynamicDependency")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Sdcb.SimdOnnx.Backends.Vulkan.VkBackend", "Sdcb.SimdPaddleOCR")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Sdcb.SimdOnnx.Backends.Vulkan.VkDevice", "Sdcb.SimdPaddleOCR")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Sdcb.SimdOnnx.Backends.GpuDeviceInfo", "Sdcb.SimdPaddleOCR")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Sdcb.SimdPaddleOCR.OnnxSharp.OcrSessionFactory", "Sdcb.SimdPaddleOCR")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Vulkan 后端成员通过 DynamicDependency 显式保留")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Vulkan 后端成员通过 DynamicDependency 显式保留")]
     public static void SetSelectedGpuIndex(int deviceIndex)
     {
         var allGpus = EnumerateAllGpuDevices();
@@ -532,141 +563,134 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
             try
             {
                 var asm = typeof(PaddleOcrAll).Assembly;
-                var gpuBackendType = asm.GetType("Sdcb.SimdPaddleOCR.Backends.Vulkan.GpuBackend");
-                var vkDeviceType = asm.GetType("Sdcb.SimdPaddleOCR.Backends.Vulkan.VkDevice");
-                if (gpuBackendType != null && vkDeviceType != null)
+                var vkBackendType = asm.GetType("Sdcb.SimdOnnx.Backends.Vulkan.VkBackend");
+                var vkDeviceType = asm.GetType("Sdcb.SimdOnnx.Backends.Vulkan.VkDevice");
+                if (vkBackendType == null || vkDeviceType == null)
                 {
-                    var flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
-                    var sDeviceField = gpuBackendType.GetField("s_device", flags);
-                    var sProbedField = gpuBackendType.GetField("s_probed", flags);
+                    return;
+                }
 
-                    // 保留当前已激活的 VkDevice 至缓存字典，绝不在运行期调用 oldDev.Dispose() 销毁底层 VkDevice，
-                    // 防止旧 PaddleOcrAll 实例释放张量缓冲或后台线程访问时触发 Vulkan 驱动层 0xC0000005 SEGV 闪退
-                    var existingDev = sDeviceField?.GetValue(null);
-                    if (existingDev != null && !s_deviceCache.ContainsKey(s_currentSelectedGpuIndex))
+                var staticFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+                var instanceFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+                var createMethod = vkDeviceType.GetMethod("Create", staticFlags, [typeof(uint)]);
+                if (createMethod == null)
+                {
+                    return;
+                }
+
+                // 自动模式 (-1) 与索引 0 在 2.2.0 中都等价于 Create(0)，即优先独显。
+                uint createArg = deviceIndex > 0 ? (uint)deviceIndex : 0u;
+                object? targetDev = null;
+                if (createArg > 0)
+                {
+                    targetDev = createMethod.Invoke(null, [createArg]);
+                    if (targetDev == null)
                     {
-                        s_deviceCache[s_currentSelectedGpuIndex] = existingDev;
-                    }
-
-                    if (s_deviceCache.TryGetValue(deviceIndex, out object? cachedDev) && cachedDev != null)
-                    {
-                        sDeviceField?.SetValue(null, cachedDev);
-                        sProbedField?.SetValue(null, true);
-                        s_currentSelectedGpuIndex = deviceIndex;
-                        s_cachedProbeInfo = null;
-                        return;
-                    }
-
-                    if (deviceIndex >= 0)
-                    {
-                        var createMethod = vkDeviceType.GetMethod("Create", flags, [typeof(uint)]);
-                        var orderedByPhysical = allGpus.OrderBy(g => g.Index).ToList();
-                        var target = orderedByPhysical.FirstOrDefault(g => g.Index == deviceIndex);
-                        if (target == null)
-                        {
-                            return;
-                        }
-
-                        uint createArg = (uint)deviceIndex;
-                        string? disableDrivers = null;
-
-                        if (target.DeviceType == 2)
-                        {
-                            // 独显：计算其在所有独显中的序号（适配 VkDevice.Create pass 0）
-                            createArg = (uint)orderedByPhysical
-                                .TakeWhile(g => g.Index != deviceIndex)
-                                .Count(g => g.DeviceType == 2);
-                        }
-                        else
-                        {
-                            int totalDiscrete = orderedByPhysical.Count(g => g.DeviceType == 2);
-                            int nonCpuOrdinal = orderedByPhysical.TakeWhile(g => g.Index != deviceIndex).Count();
-
-                            if (nonCpuOrdinal < totalDiscrete)
-                            {
-                                // 当核显排在独显前面（如物理索引 0 为核显、索引 1 为独显）时，
-                                // 通过 VK_LOADER_DRIVERS_DISABLE 临时屏蔽独显驱动，使 VkDevice.Create 精准命中该核显
-                                var discreteVendors = orderedByPhysical
-                                    .Where(g => g.DeviceType == 2 && g.VendorId != target.VendorId)
-                                    .Select(g => g.VendorId)
-                                    .Distinct()
-                                    .ToList();
-
-                                var patterns = new List<string>();
-                                foreach (uint v in discreteVendors)
-                                {
-                                    if (v == 4318) patterns.Add("*nv*,*nvidia*");
-                                    else if (v == 4098) patterns.Add("*amd*");
-                                    else if (v == 32902) patterns.Add("*igvk*,*intel*");
-                                }
-
-                                if (patterns.Count > 0)
-                                {
-                                    disableDrivers = string.Join(",", patterns);
-                                    createArg = (uint)orderedByPhysical
-                                        .TakeWhile(g => g.Index != deviceIndex)
-                                        .Count(g => g.DeviceType != 2);
-                                }
-                                else
-                                {
-                                    createArg = (uint)nonCpuOrdinal;
-                                }
-                            }
-                            else
-                            {
-                                createArg = (uint)nonCpuOrdinal;
-                            }
-                        }
-
-                        string? prevDisable = Environment.GetEnvironmentVariable("VK_LOADER_DRIVERS_DISABLE");
-                        if (!string.IsNullOrEmpty(disableDrivers))
-                        {
-                            Environment.SetEnvironmentVariable("VK_LOADER_DRIVERS_DISABLE", disableDrivers);
-                        }
-
-                        object? newDev = null;
-                        try
-                        {
-                            newDev = createMethod?.Invoke(null, [createArg]);
-                        }
-                        catch (Exception invokeEx)
-                        {
-                            Debug.WriteLine($"[PaddleOcrV6Engine] VkDevice.Create({createArg}) 反射调用异常: {invokeEx.Message}");
-                        }
-                        finally
-                        {
-                            if (!string.IsNullOrEmpty(disableDrivers))
-                            {
-                                Environment.SetEnvironmentVariable("VK_LOADER_DRIVERS_DISABLE", prevDisable);
-                            }
-                        }
-
-                        if (newDev != null)
-                        {
-                            s_deviceCache[deviceIndex] = newDev;
-                            sDeviceField?.SetValue(null, newDev);
-                            sProbedField?.SetValue(null, true);
-                            s_currentSelectedGpuIndex = deviceIndex;
-                            s_cachedProbeInfo = null;
-                            return;
-                        }
-                    }
-                    else
-                    {
-                        // 自动模式 (-1)：交由 GpuBackend 重新自动决策（默认优先独立显卡），不销毁旧设备句柄
-                        sDeviceField?.SetValue(null, null);
-                        sProbedField?.SetValue(null, false);
-                        s_currentSelectedGpuIndex = -1;
-                        s_cachedProbeInfo = null;
                         return;
                     }
                 }
+
+                // 2.2.0 的默认后端是单例，构造时固定创建设备 0，无法直接传入索引。
+                // 这里新建一个后端实例并替换其 Dev；旧后端/旧设备保持存活、绝不 Dispose，
+                // 避免旧 PaddleOcrAll 释放张量缓冲时触发 Vulkan 驱动层 0xC0000005 SEGV 闪退。
+                object newBackend = Activator.CreateInstance(vkBackendType, nonPublic: true)!;
+                var devField = vkBackendType.GetField("Dev", instanceFlags);
+                if (devField == null)
+                {
+                    return;
+                }
+
+                object? defaultDev = devField.GetValue(newBackend);
+                if (targetDev == null)
+                {
+                    targetDev = defaultDev;
+                }
+                else
+                {
+                    devField.SetValue(newBackend, targetDev);
+                }
+
+                UpdateBackendDeviceInfo(asm, vkBackendType, newBackend, targetDev, instanceFlags);
+
+                vkBackendType.GetField("s_default", staticFlags)?.SetValue(null, newBackend);
+                // 上次创建失败会缓存异常并让 Default 永远抛错，这里已成功创建设备，清掉旧错误。
+                vkBackendType.GetField("s_createError", staticFlags)?.SetValue(null, null);
+                SyncSessionFactoryBackend(asm, newBackend, instanceFlags);
+
+                // 非 0 索引时，新建后端自带的设备 0 并未使用，及时释放避免句柄泄漏。
+                if (targetDev != defaultDev && defaultDev is IDisposable disposableDefault)
+                {
+                    disposableDefault.Dispose();
+                }
+
+                s_currentSelectedGpuIndex = deviceIndex;
+                s_cachedProbeInfo = null;
             }
             catch (Exception ex)
             {
                 Debug.WriteLine($"[PaddleOcrV6Engine] 切换指定 GPU 索引 ({deviceIndex}) 异常: {ex.Message}");
             }
         }
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Vulkan 后端类型通过 DynamicDependency 显式保留")]
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Vulkan 后端类型通过 DynamicDependency 显式保留")]
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Vulkan 后端类型通过 DynamicDependency 显式保留")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Vulkan 后端类型通过 DynamicDependency 显式保留")]
+    private static void UpdateBackendDeviceInfo(Assembly asm, Type vkBackendType, object backend, object? vkDevice, BindingFlags instanceFlags)
+    {
+        if (vkDevice == null) return;
+
+        var gpuInfoType = asm.GetType("Sdcb.SimdOnnx.Backends.GpuDeviceInfo");
+        if (gpuInfoType == null) return;
+
+        var devType = vkDevice.GetType();
+        string name = devType.GetField("DeviceName", instanceFlags)?.GetValue(vkDevice) as string ?? "?";
+        uint vendorId = devType.GetField("VendorId", instanceFlags)?.GetValue(vkDevice) is uint v ? v : 0u;
+        bool storage16 = devType.GetField("StorageBuffer16", instanceFlags)?.GetValue(vkDevice) is true;
+        bool coopMat16 = devType.GetField("CoopMat16", instanceFlags)?.GetValue(vkDevice) is true;
+        uint subgroupMin = devType.GetField("SubgroupMin", instanceFlags)?.GetValue(vkDevice) is uint min ? min : 0u;
+        uint subgroupMax = devType.GetField("SubgroupMax", instanceFlags)?.GetValue(vkDevice) is uint max ? max : 0u;
+        bool unifiedMemory = devType.GetField("UnifiedMemory", instanceFlags)?.GetValue(vkDevice) is true;
+        ulong deviceLocalHeap = devType.GetField("DeviceLocalHeap", instanceFlags)?.GetValue(vkDevice) is ulong heap ? heap : 0ul;
+        bool fp16 = storage16 && !string.Equals(Environment.GetEnvironmentVariable("VK_F16"), "0", StringComparison.Ordinal);
+
+        object? deviceInfo = Activator.CreateInstance(
+            gpuInfoType,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            args: [name, vendorId, fp16, coopMat16, (int)subgroupMin, (int)subgroupMax, unifiedMemory, deviceLocalHeap],
+            culture: null);
+
+        if (deviceInfo != null)
+        {
+            vkBackendType.GetField("<Device>k__BackingField", instanceFlags)?.SetValue(backend, deviceInfo);
+        }
+    }
+
+    /// <summary>
+    /// OcrSessionFactory 内部用 Lazy 缓存默认 VkBackend，切换显卡后必须同步该缓存，
+    /// 否则已经预热的进程仍会继续使用旧显卡。Lazy 尚未求值时交给其工厂重新读取 s_default 即可。
+    /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "OcrSessionFactory 通过 DynamicDependency 显式保留")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "OcrSessionFactory 通过 DynamicDependency 显式保留")]
+    private static void SyncSessionFactoryBackend(Assembly asm, object newBackend, BindingFlags instanceFlags)
+    {
+        var factoryType = asm.GetType("Sdcb.SimdPaddleOCR.OnnxSharp.OcrSessionFactory");
+        var lazyField = factoryType?.GetField("s_vk", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        object? lazy = lazyField?.GetValue(null);
+        if (lazy == null) return;
+
+        var lazyType = lazy.GetType();
+        var stateField = lazyType.GetField("_state", instanceFlags);
+        var valueField = lazyType.GetField("_value", instanceFlags);
+        if (stateField == null || valueField == null) return;
+
+        // .NET 10 的 Lazy<T>：_state 为 null 表示已成功求值，此时直接替换缓存值。
+        if (stateField.GetValue(lazy) != null) return;
+
+        valueField.SetValue(lazy, newBackend);
+        Thread.MemoryBarrier();
     }
 
     private static PaddleOcrOptions CreatePaddleOcrOptions(bool enableAngle, int maxSideLen, OcrBackend backend)

@@ -13,8 +13,8 @@ namespace ShawMuOCR.Core.Sorting;
 /// <item>旋转矫正：取所有检测框角度的中位数，超过 3° 整体旋转到水平，
 ///       否则倾斜截图的一行会被 Y 轴聚类拆成三四段。</item>
 /// <item>聚行：按左边界排序后向右做贪心链式合并，判据为垂直偏差与行高差。</item>
-/// <item>段内切分：左右边缘对齐 + 行距正常即视为同段，再用句末标点兜底否决，
-///       最后把只有一行的碎段并回上段或下段。</item>
+/// <item>段内切分：左右边缘对齐 + 行距正常即视为同段（首对行还没有行距基线，改用绝对上限），
+///       再用句末标点兜底否决，最后把只有一行的碎段并回上段或下段。</item>
 /// </list>
 ///
 /// 刻意不做的事：不自动判定多栏、不猜表格、不调 AI。多栏会把阅读顺序整体搞乱，
@@ -45,6 +45,15 @@ public static class OcrLayoutParser
 
     /// <summary>行距相对段内均值的允许增量（行高倍数）。超过即认为段间距变大，切段。</summary>
     private const float ParagraphGapRatio = 0.5f;
+
+    /// <summary>
+    /// 首对行没有「已学到的行距」可参考时使用的绝对行距上限（行高倍数）。
+    /// 正文折行的行距接近 0（检测框比字高大，上下行的框常轻微重叠），
+    /// 而表格行、表单行因为单元格内边距与横线，行距通常超过一行高。
+    /// 没有这一条，只有两行的表格会仅凭「左右边缘对齐」被粘成一句 ——
+    /// 段内行距基线只在第一次合并成功后才被记录，两行时永远等不到基线来否决。
+    /// </summary>
+    private const float ParagraphFirstGapRatio = 1f;
 
     /// <summary>
     /// 「短独立条目」的宽度上限（行高倍数）。UI 表单标签、按钮文字、列表项通常不超过
@@ -625,10 +634,16 @@ public static class OcrLayoutParser
             float height = MathF.Max(line.Height, 1f);
             float spacing = line.Top - previousBottom;
 
+            // 行距判据：段内已有基线时看相对增量；首对行没有基线（paraSpacing 为 null），
+            // 改用绝对上限，否则表格两行之间「横线 + 单元格内边距」拉开的行距会被无条件放行。
+            bool spacingNormal = paraSpacing is null
+                ? spacing <= paraHeight * ParagraphFirstGapRatio
+                : spacing < paraSpacing.Value + paraHeight * ParagraphGapRatio;
+
             bool sameParagraph =
                 MathF.Abs(paraLeft - line.Left) <= paraHeight * ParagraphEdgeRatio &&
                 MathF.Abs(paraRight - line.Right) <= paraHeight * ParagraphEdgeRatio &&
-                (paraSpacing is null || spacing < paraSpacing.Value + paraHeight * ParagraphGapRatio);
+                spacingNormal;
 
             // 标点兜底：几何说「同段」，但上一行以句末标点收尾、本行又不是续行
             // （行首非标点、非小写字母）→ 仍然切段。
@@ -728,9 +743,18 @@ public static class OcrLayoutParser
                 mergeUp = MathF.Abs(previousLast.Left - line.Left) <= height * ParagraphEdgeRatio &&
                           line.Right <= previousLast.Right + height * ParagraphEdgeRatio;
 
-                if (spacings[i - 1] is { } spacing &&
-                    line.Top - previousLast.Bottom > spacing + height * ParagraphGapRatio)
+                float gapUp = line.Top - previousLast.Bottom;
+                if (spacings[i - 1] is { } spacing)
                 {
+                    if (gapUp > spacing + height * ParagraphGapRatio)
+                    {
+                        mergeUp = false;
+                    }
+                }
+                else if (gapUp > height * ParagraphFirstGapRatio)
+                {
+                    // 上一段只有一行（没有段内行距基线）时用绝对上限：否则 ApplyParagraphs
+                    // 刚按「首对行行距过大」切开的表格行，会在这里被孤行归并重新粘回去。
                     mergeUp = false;
                 }
 
@@ -764,8 +788,15 @@ public static class OcrLayoutParser
                         : nextFirst.Right - height * ParagraphEdgeRatio < line.Right;
                 }
 
-                if (spacings[i + 1] is { } spacing &&
-                    nextFirst.Top - line.Bottom > spacing + height * ParagraphGapRatio)
+                float gapDown = nextFirst.Top - line.Bottom;
+                if (spacings[i + 1] is { } spacing)
+                {
+                    if (gapDown > spacing + height * ParagraphGapRatio)
+                    {
+                        mergeDown = false;
+                    }
+                }
+                else if (gapDown > height * ParagraphFirstGapRatio)
                 {
                     mergeDown = false;
                 }

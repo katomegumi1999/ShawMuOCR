@@ -3,8 +3,13 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -20,7 +25,8 @@ public enum ToolSubPage
     Home,
     ImageConvert,
     PdfConvert,
-    VideoCut
+    VideoCut,
+    VideoMerge
 }
 
 /// <summary>
@@ -33,6 +39,13 @@ public partial class ToolFileItem : ObservableObject
     [ObservableProperty] private string _fileSizeText = string.Empty;
     [ObservableProperty] private string _statusText = "就绪";
     [ObservableProperty] private bool _isSuccess = true;
+
+    /// <summary>视频首帧缩略图（拼接时间轴列表使用，异步加载）。</summary>
+    [ObservableProperty] private Bitmap? _thumbnail;
+
+    public bool HasThumbnail => Thumbnail != null;
+
+    partial void OnThumbnailChanged(Bitmap? value) => OnPropertyChanged(nameof(HasThumbnail));
 
     public ToolFileItem(string path)
     {
@@ -94,13 +107,14 @@ public partial class ToolsViewModel : ObservableObject
     /// </summary>
     public int MaxSystemCpuCores => CpuSchedulingHelper.SystemCoreCount;
 
-    // 当前子页面：Home / ImageConvert / PdfConvert / VideoCut
+    // 当前子页面：Home / ImageConvert / PdfConvert / VideoCut / VideoMerge
     [ObservableProperty] private ToolSubPage _currentSubPage = ToolSubPage.Home;
 
     public bool IsSubPageHome => CurrentSubPage == ToolSubPage.Home;
     public bool IsSubPageImageConvert => CurrentSubPage == ToolSubPage.ImageConvert;
     public bool IsSubPagePdfConvert => CurrentSubPage == ToolSubPage.PdfConvert;
     public bool IsSubPageVideoCut => CurrentSubPage == ToolSubPage.VideoCut;
+    public bool IsSubPageVideoMerge => CurrentSubPage == ToolSubPage.VideoMerge;
 
     partial void OnCurrentSubPageChanged(ToolSubPage value)
     {
@@ -108,16 +122,27 @@ public partial class ToolsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsSubPageImageConvert));
         OnPropertyChanged(nameof(IsSubPagePdfConvert));
         OnPropertyChanged(nameof(IsSubPageVideoCut));
+        OnPropertyChanged(nameof(IsSubPageVideoMerge));
 
-        if (value != ToolSubPage.VideoCut)
+        if (value == ToolSubPage.VideoCut || value == ToolSubPage.VideoMerge)
         {
-            if (IsPlayerPlaying)
+            // 两个视频页各自有一个预览宿主，切页时把播放器迁移到当前页的宿主上
+            if (value == ToolSubPage.VideoMerge
+                && SelectedMergeVideoFile == null
+                && MergeVideoFiles.Count > 0)
             {
-                _videoPlayer?.Pause();
-                IsPlayerPlaying = false;
+                SelectedMergeVideoFile = MergeVideoFiles[0];
             }
-            StopPlayerTimer();
+            ActivatePreviewHost(value);
+            return;
         }
+
+        if (IsPlayerPlaying)
+        {
+            _videoPlayer?.Pause();
+            IsPlayerPlaying = false;
+        }
+        StopPlayerTimer();
     }
 
     // ==========================================
@@ -238,6 +263,11 @@ public partial class ToolsViewModel : ObservableObject
     public ToolsViewModel(ILoggerService? logger = null)
     {
         _logger = logger;
+        MergeVideoFiles.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasMergeVideoFiles));
+            OnPropertyChanged(nameof(MergeSummaryText));
+        };
     }
 
     // ==========================================
@@ -263,6 +293,10 @@ public partial class ToolsViewModel : ObservableObject
 
             case ToolSubPage.VideoCut:
                 AddVideoFiles(list);
+                break;
+
+            case ToolSubPage.VideoMerge:
+                AddMergeVideoFiles(list);
                 break;
 
             case ToolSubPage.Home:
@@ -304,6 +338,9 @@ public partial class ToolsViewModel : ObservableObject
 
     [RelayCommand]
     public void OpenVideoCut() => CurrentSubPage = ToolSubPage.VideoCut;
+
+    [RelayCommand]
+    public void OpenVideoMerge() => CurrentSubPage = ToolSubPage.VideoMerge;
 
     [RelayCommand]
     public void BackToHome() => CurrentSubPage = ToolSubPage.Home;
@@ -656,6 +693,11 @@ public partial class ToolsViewModel : ObservableObject
     // ==========================================
     public ObservableCollection<ToolFileItem> VideoFiles { get; } = new();
 
+    // ==========================================
+    // 模块 4：视频无损拼接（按时间轴顺序串接）
+    // ==========================================
+    public ObservableCollection<ToolFileItem> MergeVideoFiles { get; } = new();
+
     [ObservableProperty] private string _videoStartTime = "00:00:00";
     [ObservableProperty] private string _videoEndTime = "00:01:00";
     [ObservableProperty] private uint _videoFps = 30;
@@ -670,6 +712,9 @@ public partial class ToolsViewModel : ObservableObject
     private bool _isUpdatingFromTimer = false;
 
     [ObservableProperty] private ToolFileItem? _selectedVideoFile;
+
+    /// <summary>视频拼接页当前选中的片段（用于上方预览）。</summary>
+    [ObservableProperty] private ToolFileItem? _selectedMergeVideoFile;
     [ObservableProperty] private bool _isPlayerPlaying = false;
     [ObservableProperty] private double _playerCurrentTime = 0.0;
     [ObservableProperty] private double _playerDuration = 0.0;
@@ -678,6 +723,21 @@ public partial class ToolsViewModel : ObservableObject
 
     // 标记模式：开启后按标记点把视频切成多段；关闭时仍按开始/结束时间单段截取
     [ObservableProperty] private bool _isMarkerMode;
+
+    [ObservableProperty] private bool _isVideoMerging;
+    [ObservableProperty] private string _videoMergeFileName = string.Empty;
+
+    /// <summary>默认文件名是否先移除源文件名中已有的时间戳。</summary>
+    [ObservableProperty] private bool _removeSourceTimestamp = true;
+
+    private string? _autoMergeFileName;
+    private readonly SemaphoreSlim _thumbnailSemaphore = new(2, 2);
+
+    public bool HasMergeVideoFiles => MergeVideoFiles.Count > 0;
+
+    public string MergeSummaryText => MergeVideoFiles.Count == 0
+        ? "把视频拖到下方列表，或点击「添加视频」加入拼接队列"
+        : $"列表共 {MergeVideoFiles.Count} 段，将按从上到下的顺序无损拼接";
 
     /// <summary>当前视频的切分标记（秒，按时间升序）。</summary>
     public ObservableCollection<double> VideoMarkers { get; } = new();
@@ -830,17 +890,23 @@ public partial class ToolsViewModel : ObservableObject
     [ObservableProperty] private bool _videoOverwrite = false;
     [ObservableProperty] private int _videoCpuCores = CpuSchedulingHelper.DefaultConcurrency;
 
-    /// <summary>切分成功后自动把该视频从待切分队列中移除（失败项保留便于重试）。</summary>
+    /// <summary>切分/拼接成功后自动把已完成的视频从队列中移除（失败项保留便于重试）。</summary>
     [ObservableProperty] private bool _autoRemoveCompletedVideoFiles = true;
 
     [ObservableProperty] private bool _isVideoCutting = false;
     [ObservableProperty] private double _videoProgress = 0.0;
     [ObservableProperty] private string _videoStatusText = "就绪，请拖入 MP4/MOV 视频文件";
 
-    // 独立浮动窗口状态与 HWND 登记
+    // 独立浮动窗口状态与 HWND 登记（切分页与拼接页各有一个预览宿主）
     [ObservableProperty] private bool _isWindowPoppedOut = false;
     private IntPtr _mainHwnd = IntPtr.Zero;
     private IntPtr _floatingHwnd = IntPtr.Zero;
+    private IntPtr _cutPreviewHwnd = IntPtr.Zero;
+    private IntPtr _mergePreviewHwnd = IntPtr.Zero;
+
+    /// <summary>当前页面应当预览的片段。</summary>
+    private ToolFileItem? ActiveVideoItem =>
+        CurrentSubPage == ToolSubPage.VideoMerge ? SelectedMergeVideoFile : SelectedVideoFile;
 
     public event Action? RequestPopOutWindow;
     public event Action? RequestPopInWindow;
@@ -858,14 +924,79 @@ public partial class ToolsViewModel : ObservableObject
         RequestPopInWindow?.Invoke();
     }
 
-    public void RegisterMainHwnd(IntPtr hwnd)
+    public void RegisterCutPreviewHwnd(IntPtr hwnd) =>
+        RegisterPreviewHwnd(hwnd, ToolSubPage.VideoCut);
+
+    public void RegisterMergePreviewHwnd(IntPtr hwnd) =>
+        RegisterPreviewHwnd(hwnd, ToolSubPage.VideoMerge);
+
+    private void RegisterPreviewHwnd(IntPtr hwnd, ToolSubPage page)
     {
-        _mainHwnd = hwnd;
-        if (!IsWindowPoppedOut)
+        IntPtr previous = page == ToolSubPage.VideoCut ? _cutPreviewHwnd : _mergePreviewHwnd;
+        if (page == ToolSubPage.VideoCut)
         {
-            // 宿主 HWND 被销毁时（hwnd == 0）也要释放旧的播放器，避免播放器挂在已销毁窗口上
-            AttachVideoPlayerHwnd(hwnd);
+            _cutPreviewHwnd = hwnd;
         }
+        else
+        {
+            _mergePreviewHwnd = hwnd;
+        }
+
+        if (IsWindowPoppedOut) return;
+
+        if (hwnd == IntPtr.Zero)
+        {
+            // 只释放正在使用的宿主，隐藏页宿主销毁时不要误伤另一页的播放器
+            if (_previewHwnd == previous)
+            {
+                AttachVideoPlayerHwnd(IntPtr.Zero);
+            }
+            return;
+        }
+
+        if (CurrentSubPage == page)
+        {
+            ActivatePreviewHost(page);
+        }
+    }
+
+    /// <summary>把播放器迁移到当前页面自己的预览宿主上。</summary>
+    private void ActivatePreviewHost(ToolSubPage page)
+    {
+        IntPtr hwnd = page switch
+        {
+            ToolSubPage.VideoCut => _cutPreviewHwnd,
+            ToolSubPage.VideoMerge => _mergePreviewHwnd,
+            _ => IntPtr.Zero
+        };
+
+        if (hwnd == IntPtr.Zero)
+        {
+            // 新页面宿主尚未创建，等它的 HwndCreated 回调到达后会再次激活
+            return;
+        }
+
+        _mainHwnd = hwnd;
+        if (IsWindowPoppedOut) return;
+
+        if (_previewHwnd == hwnd && _videoPlayer != null)
+        {
+            var item = ActiveVideoItem;
+            if (item != null)
+            {
+                if (!HasLoadedVideo)
+                {
+                    LoadSelectedVideo(item.FilePath, clearMarkers: false);
+                }
+            }
+            else
+            {
+                ClearLoadedVideo(clearMarkers: false);
+            }
+            return;
+        }
+
+        AttachVideoPlayerHwnd(hwnd);
     }
 
     public void RegisterFloatingHwnd(IntPtr hwnd)
@@ -914,9 +1045,10 @@ public partial class ToolsViewModel : ObservableObject
 
         _videoPlayer = new NativeVideoPlayer();
         bool ok = _videoPlayer.Initialize(newHwnd);
-        if (ok && SelectedVideoFile != null && File.Exists(SelectedVideoFile.FilePath))
+        var activeItem = ActiveVideoItem;
+        if (ok && activeItem != null && File.Exists(activeItem.FilePath))
         {
-            _videoPlayer.Open(SelectedVideoFile.FilePath);
+            _videoPlayer.Open(activeItem.FilePath);
             IsPlayerPlaying = wasPlaying;
 
             // Media Foundation 的 SetSource/Load 是异步的，加载完成前 Seek 会被丢弃；
@@ -930,6 +1062,10 @@ public partial class ToolsViewModel : ObservableObject
         else
         {
             IsPlayerPlaying = false;
+            if (activeItem == null)
+            {
+                ClearLoadedVideo(clearMarkers: false);
+            }
         }
     }
 
@@ -1004,9 +1140,14 @@ public partial class ToolsViewModel : ObservableObject
             _videoPlayer = new NativeVideoPlayer();
             _videoPlayer.Initialize(hwnd);
 
-            if (SelectedVideoFile != null)
+            var item = ActiveVideoItem;
+            if (item != null)
             {
-                LoadSelectedVideo(SelectedVideoFile.FilePath);
+                LoadSelectedVideo(item.FilePath, clearMarkers: false);
+            }
+            else
+            {
+                ClearLoadedVideo(clearMarkers: false);
             }
         }
         else
@@ -1030,6 +1171,10 @@ public partial class ToolsViewModel : ObservableObject
 
     partial void OnSelectedVideoFileChanged(ToolFileItem? value)
     {
+        // 不在切分页时，切分列表的选中变化不应打断拼接页的预览
+        if (CurrentSubPage != ToolSubPage.VideoCut) return;
+        if (!IsWindowPoppedOut && _previewHwnd != _cutPreviewHwnd) return;
+
         if (value != null)
         {
             LoadSelectedVideo(value.FilePath);
@@ -1040,8 +1185,23 @@ public partial class ToolsViewModel : ObservableObject
         }
     }
 
+    partial void OnSelectedMergeVideoFileChanged(ToolFileItem? value)
+    {
+        if (CurrentSubPage != ToolSubPage.VideoMerge) return;
+        if (!IsWindowPoppedOut && _previewHwnd != _mergePreviewHwnd) return;
+
+        if (value != null)
+        {
+            LoadSelectedVideo(value.FilePath, clearMarkers: false);
+        }
+        else
+        {
+            ClearLoadedVideo(clearMarkers: false);
+        }
+    }
+
     /// <summary>清空当前播放状态（列表项被移除/清空时调用，避免仍显示并占用已移除的视频）。</summary>
-    private void ClearLoadedVideo()
+    private void ClearLoadedVideo(bool clearMarkers = true)
     {
         StopRestoreTimer();
         StopPlayerTimer();
@@ -1049,7 +1209,7 @@ public partial class ToolsViewModel : ObservableObject
         IsPlayerPlaying = false;
         HasLoadedVideo = false;
 
-        if (VideoMarkerItems.Count > 0)
+        if (clearMarkers && VideoMarkerItems.Count > 0)
         {
             VideoMarkerItems.Clear();
             RebuildVideoMarkers();
@@ -1072,13 +1232,14 @@ public partial class ToolsViewModel : ObservableObject
         UpdatePlayerTimeDisplay();
     }
 
-    private void LoadSelectedVideo(string path)
+    private void LoadSelectedVideo(string path, bool clearMarkers = true)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
 
         StopRestoreTimer();
-        // 切换视频时清空上一份视频的标记，避免标记被误用到新视频
-        if (VideoMarkerItems.Count > 0)
+        // 切换视频时清空上一份视频的标记，避免标记被误用到新视频；
+        // 仅在拼接页预览时保留切分页已有的标记。
+        if (clearMarkers && VideoMarkerItems.Count > 0)
         {
             VideoMarkerItems.Clear();
             RebuildVideoMarkers();
@@ -1279,7 +1440,7 @@ public partial class ToolsViewModel : ObservableObject
             {
                 LoadSelectedVideo(firstAdded);
             }
-            if (!IsVideoCutting)
+            if (!IsVideoCutting && !IsVideoMerging)
             {
                 VideoStatusText = $"已添加 {VideoFiles.Count} 个视频文件";
             }
@@ -1323,11 +1484,221 @@ public partial class ToolsViewModel : ObservableObject
         if (idx >= 0 && idx < VideoFiles.Count - 1) VideoFiles.Move(idx, idx + 1);
     }
 
+    // ==========================================
+    // 视频拼接列表
+    // ==========================================
+    public void AddMergeVideoFiles(IEnumerable<string> paths)
+    {
+        int added = 0;
+        foreach (var p in paths)
+        {
+            if (!File.Exists(p)) continue;
+            if (MergeVideoFiles.Any(f => string.Equals(f.FilePath, p, StringComparison.OrdinalIgnoreCase)))
+            {
+                VideoStatusText = $"列表中已有该视频: {Path.GetFileName(p)}";
+                continue;
+            }
+            var item = new ToolFileItem(p);
+            MergeVideoFiles.Add(item);
+            _ = LoadMergeThumbnailAsync(item);
+            added++;
+        }
+
+        if (added > 0)
+        {
+            SelectedMergeVideoFile ??= MergeVideoFiles[0];
+            RefreshAutoMergeFileName();
+            VideoStatusText = $"列表已加入 {added} 段视频，共 {MergeVideoFiles.Count} 段";
+        }
+    }
+
+    // 常见时间戳片段：日期 + 时间，分隔符可有可无，尾部可带毫秒（如 20251202_143000、2025-12-02_14-30-00、20251202143000）
+    private static readonly Regex TimestampTokenRegex = new(
+        @"\d{4}[-_.]?\d{2}[-_.]?\d{2}(?:[-_ T]?\d{2}[-_.:]?\d{2}[-_.:]?\d{2}(?:[-_.]\d{1,3})?)?",
+        RegexOptions.Compiled);
+
+    private static readonly Regex RepeatedSeparatorRegex = new(@"[_\-.\s]{2,}", RegexOptions.Compiled);
+
+    /// <summary>
+    /// 默认输出名：首段视频名（按开关决定是否先移除已有时间戳）+ 新时间戳 + merged。用户手动改过名字后不再覆盖。
+    /// </summary>
+    private void RefreshAutoMergeFileName()
+    {
+        if (MergeVideoFiles.Count == 0) return;
+
+        if (!string.IsNullOrWhiteSpace(VideoMergeFileName)
+            && !string.Equals(VideoMergeFileName, _autoMergeFileName, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string sourceName = Path.GetFileNameWithoutExtension(MergeVideoFiles[0].FilePath);
+        if (string.IsNullOrWhiteSpace(sourceName)) sourceName = "video";
+
+        string baseName = sourceName;
+        if (RemoveSourceTimestamp)
+        {
+            string stripped = StripTimestampFromName(sourceName);
+            // 文件名本身只有时间戳时不移除，直接保留原名并追加新时间戳
+            if (!string.IsNullOrWhiteSpace(stripped)) baseName = stripped;
+        }
+
+        _autoMergeFileName = $"{baseName}_{DateTime.Now:yyyyMMdd_HHmmss}_merged";
+        VideoMergeFileName = _autoMergeFileName;
+    }
+
+    partial void OnRemoveSourceTimestampChanged(bool value)
+    {
+        RefreshAutoMergeFileName();
+    }
+
+    /// <summary>移除文件名中的时间戳片段，并清理残留的分隔符。</summary>
+    private static string StripTimestampFromName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return string.Empty;
+
+        string cleaned = TimestampTokenRegex.Replace(name, string.Empty);
+        cleaned = RepeatedSeparatorRegex.Replace(cleaned, "_");
+        return cleaned.Trim(' ', '_', '-', '.');
+    }
+
+    /// <summary>后台抽取首帧缩略图；失败时保留占位图。</summary>
+    private async Task LoadMergeThumbnailAsync(ToolFileItem item)
+    {
+        await _thumbnailSemaphore.WaitAsync();
+        try
+        {
+            var data = await Task.Run(
+                () => VideoCutService.TryExtractFirstFramePixels(item.FilePath, 240));
+            if (data == null) return;
+
+            // 位图对象统一在 UI 线程创建，避免平台渲染接口的线程亲和问题
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!MergeVideoFiles.Contains(item)) return;
+
+                try
+                {
+                    item.Thumbnail = CreateThumbnailBitmap(data);
+                }
+                catch
+                {
+                    // 缩略图只影响观感，失败保留占位图
+                }
+            });
+        }
+        catch
+        {
+            // 缩略图只影响观感，失败不打断拼接
+        }
+        finally
+        {
+            _thumbnailSemaphore.Release();
+        }
+    }
+
+    private static WriteableBitmap CreateThumbnailBitmap(VideoThumbnailData data)
+    {
+        var bitmap = new WriteableBitmap(
+            new PixelSize(data.Width, data.Height),
+            new Vector(96, 96),
+            PixelFormat.Bgra8888,
+            AlphaFormat.Premul);
+
+        using (var framebuffer = bitmap.Lock())
+        {
+            int rowBytes = data.Width * 4;
+            var row = new byte[Math.Min(rowBytes, framebuffer.RowBytes)];
+            if (row.Length <= 0)
+            {
+                bitmap.Dispose();
+                throw new InvalidOperationException("缩略图行宽非法");
+            }
+
+            for (int y = 0; y < data.Height; y++)
+            {
+                Buffer.BlockCopy(data.Pixels, y * rowBytes, row, 0, row.Length);
+                Marshal.Copy(
+                    row,
+                    0,
+                    IntPtr.Add(framebuffer.Address, y * framebuffer.RowBytes),
+                    row.Length);
+            }
+        }
+
+        return bitmap;
+    }
+
+    [RelayCommand]
+    public void RemoveMergeVideoFile(ToolFileItem? item)
+    {
+        if (item == null) return;
+
+        int index = MergeVideoFiles.IndexOf(item);
+        if (index < 0) return;
+
+        bool wasSelected = ReferenceEquals(SelectedMergeVideoFile, item);
+        MergeVideoFiles.RemoveAt(index);
+        item.Thumbnail?.Dispose();
+        item.Thumbnail = null;
+        if (wasSelected)
+        {
+            SelectedMergeVideoFile = MergeVideoFiles.Count == 0
+                ? null
+                : MergeVideoFiles[Math.Min(index, MergeVideoFiles.Count - 1)];
+        }
+    }
+
+    [RelayCommand]
+    public void MoveMergeVideoFileUp(ToolFileItem? item)
+    {
+        if (item == null) return;
+        int index = MergeVideoFiles.IndexOf(item);
+        if (index > 0) MoveMergeVideoFile(index, index - 1);
+    }
+
+    [RelayCommand]
+    public void MoveMergeVideoFileDown(ToolFileItem? item)
+    {
+        if (item == null) return;
+        int index = MergeVideoFiles.IndexOf(item);
+        if (index >= 0 && index < MergeVideoFiles.Count - 1) MoveMergeVideoFile(index, index + 1);
+    }
+
+    [RelayCommand]
+    public void ClearMergeVideoFiles()
+    {
+        SelectedMergeVideoFile = null;
+        var removed = MergeVideoFiles.ToList();
+        MergeVideoFiles.Clear();
+        foreach (var item in removed)
+        {
+            item.Thumbnail?.Dispose();
+            item.Thumbnail = null;
+        }
+        _autoMergeFileName = null;
+        VideoMergeFileName = string.Empty;
+        VideoStatusText = "拼接列表已清空";
+    }
+
+    /// <summary>把拼接列表中的片段从 fromIndex 移动到 toIndex（上移/下移排序）。</summary>
+    public void MoveMergeVideoFile(int fromIndex, int toIndex)
+    {
+        if (fromIndex < 0 || fromIndex >= MergeVideoFiles.Count) return;
+        if (toIndex < 0) toIndex = 0;
+        if (toIndex >= MergeVideoFiles.Count) toIndex = MergeVideoFiles.Count - 1;
+        if (fromIndex != toIndex)
+        {
+            MergeVideoFiles.Move(fromIndex, toIndex);
+            VideoStatusText = $"已调整拼接顺序（第 {fromIndex + 1} 段 → 第 {toIndex + 1} 段）";
+        }
+    }
+
     [RelayCommand]
     public async Task StartVideoCutAsync()
     {
         var targetItem = SelectedVideoFile ?? VideoFiles.FirstOrDefault();
-        if (targetItem == null || !File.Exists(targetItem.FilePath) || IsVideoCutting)
+        if (targetItem == null || !File.Exists(targetItem.FilePath) || IsVideoCutting || IsVideoMerging)
         {
             VideoStatusText = "请先选择需要切分的视频文件";
             return;
@@ -1474,6 +1845,97 @@ public partial class ToolsViewModel : ObservableObject
 
     [RelayCommand]
     public void CancelVideoCut() => _cts?.Cancel();
+
+    /// <summary>
+    /// 按列表顺序无损拼接全部视频（零重编码，要求编码参数一致）。
+    /// </summary>
+    [RelayCommand]
+    public async Task StartVideoMergeAsync()
+    {
+        if (IsVideoCutting || IsVideoMerging) return;
+
+        var sources = MergeVideoFiles.Where(f => File.Exists(f.FilePath)).ToList();
+        if (sources.Count < 2)
+        {
+            VideoStatusText = "无损拼接至少需要 2 段视频，请先把视频加入拼接列表";
+            return;
+        }
+
+        // 默认文件名跟随当前第一段视频 + 时间戳；用户自定义过则保持不变
+        RefreshAutoMergeFileName();
+
+        IsVideoMerging = true;
+        VideoProgress = 0.0;
+        VideoStatusText = $"正在无损拼接 {sources.Count} 个视频（零重编码）...";
+
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+
+        try
+        {
+            string? outputDir = VideoOutputToSourceDir ? null : VideoCustomOutputDir;
+
+            var result = await VideoCutService.MergeVideosAsync(
+                sources.Select(f => f.FilePath).ToList(),
+                outputDir,
+                VideoMergeFileName,
+                VideoOverwrite,
+                VideoFps,
+                _cts.Token);
+
+            VideoProgress = 100.0;
+
+            if (result.Success)
+            {
+                foreach (var item in sources)
+                {
+                    item.IsSuccess = true;
+                    item.StatusText = "已合并";
+                }
+
+                VideoStatusText =
+                    $"拼接成功！{sources.Count} 段视频，时长 {result.ActualDurationUs / 1_000_000.0:F2}s → {Path.GetFileName(result.DestinationPath)}";
+
+                if (AutoRemoveCompletedVideoFiles)
+                {
+                    if (SelectedMergeVideoFile != null && sources.Contains(SelectedMergeVideoFile))
+                    {
+                        SelectedMergeVideoFile = null;
+                    }
+
+                    foreach (var item in sources)
+                    {
+                        MergeVideoFiles.Remove(item);
+                        item.Thumbnail?.Dispose();
+                        item.Thumbnail = null;
+                    }
+                    VideoStatusText += "（已自动从列表移除）";
+                }
+            }
+            else
+            {
+                foreach (var item in sources)
+                {
+                    item.IsSuccess = false;
+                    item.StatusText = "拼接失败";
+                }
+                VideoStatusText = $"拼接失败: {result.ErrorMessage}";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            VideoStatusText = "拼接操作已取消";
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error("视频拼接执行异常", ex);
+            VideoStatusText = $"拼接失败: {ex.Message}";
+        }
+        finally
+        {
+            IsVideoMerging = false;
+        }
+    }
 
     private static string FormatSize(long bytes) => bytes switch
     {

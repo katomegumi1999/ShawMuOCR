@@ -479,7 +479,7 @@ public partial class SettingsViewModel : ViewModelBase
     public string OcrBackendHint => NormalizeBackendValue(OcrBackend) switch
     {
         "GPU" => "强制使用纯 C# Vulkan GPU 硬件加速推理（DET + CLS + REC）",
-        "Auto" => "自动选择最优后端：支持硬件协作矩阵 (CoopMatrix) 或子群并行 (AMD Wave32/Wave64, SubgroupMin≥32) 时自动启用 Vulkan，否则走 CPU AVX2 SIMD",
+        "Auto" => "自动选择最优后端：支持硬件协作矩阵 (CoopMatrix) 或子群并行 (AMD Wave32/Wave64, SubgroupMin≥64) 时自动启用 Vulkan，否则走 CPU AVX2 SIMD",
         _ => "默认使用纯托管 CPU SIMD (AVX2 / AVX-512) 向量指令加速，无首次编译开销且完全不占用 GPU"
     };
 

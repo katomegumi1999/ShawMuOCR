@@ -470,10 +470,18 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
     private bool _isAnnotationClickThrough;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAnnotationPenSelected))]
+    [NotifyPropertyChangedFor(nameof(IsAnnotationArrowSelected))]
+    [NotifyPropertyChangedFor(nameof(IsAnnotationRectangleSelected))]
+    [NotifyPropertyChangedFor(nameof(IsAnnotationEllipseSelected))]
     [NotifyPropertyChangedFor(nameof(IsAnnotationTextToolSelected))]
     [NotifyPropertyChangedFor(nameof(IsAnnotationLaserSelected))]
-    private int _selectedAnnotationToolIndex; // 0: Pen, 1: Arrow, 2: Rect, 3: Ellipse, 4: Laser, 5: Text
+    private int _selectedAnnotationToolIndex = -1; // -1: 未选工具(选择/拖拽), 0: Pen, 1: Arrow, 2: Rect, 3: Ellipse, 4: Laser, 5: Text
 
+    public bool IsAnnotationPenSelected => SelectedAnnotationToolIndex == 0;
+    public bool IsAnnotationArrowSelected => SelectedAnnotationToolIndex == 1;
+    public bool IsAnnotationRectangleSelected => SelectedAnnotationToolIndex == 2;
+    public bool IsAnnotationEllipseSelected => SelectedAnnotationToolIndex == 3;
     public bool IsAnnotationTextToolSelected => SelectedAnnotationToolIndex == 5;
     public bool IsAnnotationLaserSelected => SelectedAnnotationToolIndex == 4;
 
@@ -499,11 +507,14 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
         if (!IsAnnotationActive)
         {
             IsAnnotationClickThrough = false;
+            SelectedAnnotationToolIndex = -1;
         }
         AnnotationToggleRequested?.Invoke(this, IsAnnotationActive);
         if (IsAnnotationActive)
         {
-            StatusMessage = "✏️ 屏幕实时标注已开启（可在屏幕上涂鸦、箭头与框选）";
+            // 进入标注后默认不选中任何工具：此时可直接拖拽/缩放已有标注元素
+            SelectedAnnotationToolIndex = -1;
+            StatusMessage = "✏️ 屏幕实时标注已开启（选择画笔画框后可涂鸦，未选工具时可直接拖动/缩放已有标注）";
         }
         else
         {
@@ -519,26 +530,20 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
         {
             IsAnnotationActive = false;
             IsAnnotationClickThrough = false;
+            SelectedAnnotationToolIndex = -1;
             AnnotationToggleRequested?.Invoke(this, false);
             StatusMessage = "已退出屏幕标注模式";
         }
     }
 
-    /// <summary>设置标注工具类型。</summary>
+    /// <summary>
+    /// 设置标注工具类型：选中后按钮高亮并生效，再次点击同一工具取消选中，
+    /// 点击其它工具则直接切换。未选中任何工具时为选择模式，可拖拽/缩放已有标注元素。
+    /// </summary>
     [RelayCommand]
     public void SetAnnotationTool(string toolName)
     {
-        // 如果当前已经是激光笔，并且用户再次点击了激光笔，则切回普通画笔（一键启闭）
-        if (toolName == "Laser" && SelectedAnnotationToolIndex == 4)
-        {
-            toolName = "Pen";
-        }
-        else if (toolName == "Text" && SelectedAnnotationToolIndex == 5)
-        {
-            toolName = "Pen";
-        }
-
-        SelectedAnnotationToolIndex = toolName switch
+        int targetIndex = toolName switch
         {
             "Pen" => 0,
             "Arrow" => 1,
@@ -546,10 +551,14 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
             "Ellipse" => 3,
             "Laser" => 4,
             "Text" => 5,
-            _ => 0
+            _ => -1
         };
+
+        // 再次点击同一工具 = 取消选中；否则直接切换到新工具
+        bool isSameTool = targetIndex >= 0 && SelectedAnnotationToolIndex == targetIndex;
+        SelectedAnnotationToolIndex = isSameTool ? -1 : targetIndex;
         IsAnnotationClickThrough = false;
-        AnnotationToolChangeRequested?.Invoke(this, toolName);
+        AnnotationToolChangeRequested?.Invoke(this, isSameTool ? "Select" : toolName);
     }
 
     /// <summary>设置标注颜色。</summary>

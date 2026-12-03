@@ -77,6 +77,26 @@ public class VideoCutServiceTests
     }
 
     [Fact]
+    public async Task MergeVideosAsync_LessThanTwoFiles_ReturnsError()
+    {
+        var result = await VideoCutService.MergeVideosAsync(
+            new[] { @"C:\only_one.mp4" }, null, "merged", false, 30);
+
+        Assert.False(result.Success);
+        Assert.Contains("至少需要 2 个", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task MergeVideosAsync_NonExistentSource_ReturnsError()
+    {
+        var result = await VideoCutService.MergeVideosAsync(
+            new[] { @"C:\NonExistent_A.mp4", @"C:\NonExistent_B.mp4" }, null, "merged", false, 30);
+
+        Assert.False(result.Success);
+        Assert.Contains("不存在", result.ErrorMessage);
+    }
+
+    [Fact]
     public void BuildMarkerSegments_SortsMarkersAndAddsImplicitBoundaries()
     {
         double[] markers = { 20, 5, 10 };

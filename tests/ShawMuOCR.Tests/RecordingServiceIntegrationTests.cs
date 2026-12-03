@@ -774,10 +774,12 @@ public class RecordingServiceIntegrationTests
             new SimpleCaptureService(),
             new SimpleSelectionService());
 
-        // 1. 初始为 Pen (0)
-        Assert.Equal(0, vm.SelectedAnnotationToolIndex);
+        // 1. 初始未选中任何工具 (-1)：进入标注后默认是选择模式，可直接拖拽/缩放已有标注
+        Assert.Equal(-1, vm.SelectedAnnotationToolIndex);
         Assert.False(vm.IsAnnotationLaserSelected);
         Assert.False(vm.IsAnnotationTextToolSelected);
+        Assert.False(vm.IsAnnotationPenSelected);
+        Assert.False(vm.IsAnnotationArrowSelected);
 
         // 2. 启用激光笔 -> index 4, IsAnnotationLaserSelected == true
         vm.SetAnnotationTool("Laser");
@@ -785,9 +787,9 @@ public class RecordingServiceIntegrationTests
         Assert.True(vm.IsAnnotationLaserSelected);
         Assert.False(vm.IsAnnotationTextToolSelected);
 
-        // 3. 再次点击激光笔 -> 自动切回 Pen (0), 彻底解决激光笔开启后无法关闭的问题
+        // 3. 再次点击激光笔 -> 取消选中 (-1)，回到可选择/拖拽模式
         vm.SetAnnotationTool("Laser");
-        Assert.Equal(0, vm.SelectedAnnotationToolIndex);
+        Assert.Equal(-1, vm.SelectedAnnotationToolIndex);
         Assert.False(vm.IsAnnotationLaserSelected);
 
         // 4. 选择文字工具 -> index 5, IsAnnotationTextToolSelected == true
@@ -803,10 +805,22 @@ public class RecordingServiceIntegrationTests
         Assert.Equal(48.0, reportedFontSize);
         Assert.Equal("48px", vm.AnnotationFontSizeText);
 
-        // 6. 再次点击文字 -> 自动切回 Pen (0)
+        // 6. 再次点击文字 -> 取消选中 (-1)
         vm.SetAnnotationTool("Text");
-        Assert.Equal(0, vm.SelectedAnnotationToolIndex);
+        Assert.Equal(-1, vm.SelectedAnnotationToolIndex);
         Assert.False(vm.IsAnnotationTextToolSelected);
+
+        // 7. 点击其它工具直接切换：画笔 -> 箭头 -> 未选中
+        vm.SetAnnotationTool("Pen");
+        Assert.Equal(0, vm.SelectedAnnotationToolIndex);
+        Assert.True(vm.IsAnnotationPenSelected);
+        vm.SetAnnotationTool("Arrow");
+        Assert.Equal(1, vm.SelectedAnnotationToolIndex);
+        Assert.True(vm.IsAnnotationArrowSelected);
+        Assert.False(vm.IsAnnotationPenSelected);
+        vm.SetAnnotationTool("Arrow");
+        Assert.Equal(-1, vm.SelectedAnnotationToolIndex);
+        Assert.False(vm.IsAnnotationArrowSelected);
     }
 
     [Fact]

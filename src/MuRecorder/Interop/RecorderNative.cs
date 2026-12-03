@@ -78,6 +78,38 @@ internal static partial class RecorderNative
         uint fps,
         out ulong outDurationUs);
 
+    /// <summary>
+    /// 无损拼接多个 MP4。要求各输入编码参数一致（视频 stsd、旋转矩阵、显示尺寸，
+    /// 以及音频轨的有无与 stsd）；参数不一致返回非 0，错误信息由原生侧日志给出。
+    /// </summary>
+    [LibraryImport(Lib, EntryPoint = "recorder_concat", StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int recorder_concat(
+        IntPtr[] inputs,
+        uint count,
+        string dstPath,
+        uint fps,
+        out ulong outDurationUs,
+        out ulong outBytes);
+
+    /// <summary>
+    /// 抽取视频首帧缩略图（BGRA，自上而下）。成功后必须调用
+    /// <see cref="recorder_free_buffer"/> 释放像素缓冲区。
+    /// </summary>
+    [LibraryImport(Lib, EntryPoint = "recorder_extract_thumbnail", StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int recorder_extract_thumbnail(
+        string srcPath,
+        uint targetWidth,
+        out uint width,
+        out uint height,
+        out IntPtr pixels,
+        out uint length);
+
+    [LibraryImport(Lib, EntryPoint = "recorder_free_buffer")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial void recorder_free_buffer(IntPtr pixels, uint length);
+
     [LibraryImport(Lib, EntryPoint = "video_player_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
     internal static partial int video_player_create(ulong hwnd, out IntPtr handle);

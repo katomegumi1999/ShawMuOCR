@@ -29,7 +29,7 @@
 
 **ShawMuOCR** is an open-source desktop OCR and productivity tool tailored for Windows users.
 
-Unlike traditional OCR software that relies on heavy dependencies like Python environments, CUDA drivers, or bulky external runtimes, ShawMuOCR is built on **.NET 11 + Avalonia UI 12 + SkiaSharp + Sdcb.SimdPaddleOCR 2.0 + Rust (MuClip)**:
+Unlike traditional OCR software that relies on heavy dependencies like Python environments, CUDA drivers, or bulky external runtimes, ShawMuOCR is built on **.NET 11 + Avalonia UI 12 + SkiaSharp + Sdcb.SimdPaddleOCR 2.2 + Rust (MuClip)**:
 - **Dual-Track CPU SIMD / GPU Vulkan Engine**: Supports both AVX2 instruction set memory-level inference and high-performance GPU compute shader inference, with smart detection and manual switching in multi-GPU environments;
 - **Zero-Copy Pipeline**: Screenshot pixels flow directly into neural network tensors via `Bgra32` with no intermediate format conversion or temporary bitmap buffers;
 - **Fully Offline & Privacy-Safe**: Text recognition, layout organization, and clipboard management all execute locally on your machine;

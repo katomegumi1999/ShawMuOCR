@@ -10,7 +10,10 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Rendering.SceneGraph;
+using Avalonia.Skia;
 using Avalonia.VisualTree;
+using SkiaSharp;
 using ShawMuOCR.Core.Capture;
 using ShawMuOCR.Windows.Win32;
 
@@ -23,14 +26,16 @@ public enum ScreenAnnotationTool
     Rectangle = 2,
     Ellipse = 3,
     Laser = 4,
-    Text = 5
+    Text = 5,
+    /// <summary>未选中任何工具：选择模式，可拖拽/缩放已有标注元素。</summary>
+    Select = 6
 }
 
 public sealed class ScreenAnnotationStroke
 {
     public ScreenAnnotationTool Tool { get; init; }
-    public Color Color { get; init; }
-    public double StrokeWidth { get; init; }
+    public Color Color { get; set; }
+    public double StrokeWidth { get; set; }
     public List<Point> Points { get; } = new();
     public Point StartPoint { get; set; }
     public Point EndPoint { get; set; }
@@ -38,6 +43,22 @@ public sealed class ScreenAnnotationStroke
     public double FontSize { get; set; } = 22.0;
     public double TextMaxWidth { get; set; } = double.PositiveInfinity;
     public TextAlignment TextAlign { get; set; } = TextAlignment.Left;
+    // 用 Avalonia 输入层排版换算出 Skia 落笔所需的基线/行距比例（相对字号）
+    public double TextBaselineRatio { get; set; } = 0.8;
+    public double TextLineAdvanceRatio { get; set; } = 1.25;
+    /// <summary>重新编辑期间隐藏原笔迹，避免与输入框中的文字重复显示。</summary>
+    public bool IsHidden { get; set; }
+
+    /// <summary>整体平移笔迹（画笔轨迹点与起止点同步移动）。</summary>
+    public void MoveBy(double dx, double dy)
+    {
+        for (int i = 0; i < Points.Count; i++)
+        {
+            Points[i] = new Point(Points[i].X + dx, Points[i].Y + dy);
+        }
+        StartPoint = new Point(StartPoint.X + dx, StartPoint.Y + dy);
+        EndPoint = new Point(EndPoint.X + dx, EndPoint.Y + dy);
+    }
 }
 
 public partial class RecordingAnnotationWindow : Window
@@ -46,11 +67,13 @@ public partial class RecordingAnnotationWindow : Window
     private static MuRecorder.ViewModels.RecordingViewModel? s_vm;
 
     private readonly AnnotationCanvasControl _canvas;
-    private ScreenAnnotationTool _currentTool = ScreenAnnotationTool.Pen;
+    private ScreenAnnotationTool _currentTool = ScreenAnnotationTool.Select;
     private Color _currentColor = Color.FromRgb(255, 77, 79); // 鲜亮红
     private double _currentStrokeWidth = 4.0;
     private double _currentFontSize = 40.0;
     private bool _isClickThrough;
+    // 标注内容是否显示：关闭标注时仅暂停显示并保留笔迹，再次开启可继续编辑
+    private bool _annotationsVisible;
     private System.Threading.CancellationTokenSource? _clickMonitorCts;
     private bool _isLiveCursorActive;
     private static IntPtr s_overlayHwnd = IntPtr.Zero;
@@ -59,6 +82,12 @@ public partial class RecordingAnnotationWindow : Window
     private Point _textInsertPoint;
     // 文字框以鼠标点击点为中心展开；null = 按左上角定位
     private Point? _textCenterAnchor;
+    // 编辑既有文字时固定文字内容左边缘，保证左对齐下输入框不会整体右移
+    private double? _textFixedLeft;
+    // 当前输入内容的实际行宽（左对齐时用于让文字块仍围绕点击点展开）
+    private double _inlineTextWidth;
+    // 正在重新编辑的既有文字笔迹；null = 新建文字
+    private ScreenAnnotationStroke? _editingStroke;
     private static readonly FontFamily s_textFontFamily = new("Microsoft YaHei, Segoe UI, sans-serif");
 
     /// <summary>文字描边的八个方向（单位向量），保证轮廓各向均匀。</summary>
@@ -75,6 +104,58 @@ public partial class RecordingAnnotationWindow : Window
     };
 
     private static double GetTextOutlineRadius(double fontSize) => Math.Clamp(fontSize * 0.045, 1.0, 2.5);
+
+    /// <summary>按最终落笔使用的字体参数测量文字墨迹宽度（不限行宽、左对齐）。</summary>
+    private static double GetTextInkWidth(string text, double fontSize, double strokeWidth)
+    {
+        var weight = strokeWidth <= 2.5 ? FontWeight.Normal : FontWeight.SemiBold;
+        var typeface = new Typeface(s_textFontFamily, FontStyle.Normal, weight);
+        using var layout = new TextLayout(
+            text,
+            typeface,
+            fontSize,
+            Brushes.White,
+            TextAlignment.Left,
+            TextWrapping.NoWrap,
+            null,
+            null,
+            FlowDirection.LeftToRight,
+            double.PositiveInfinity,
+            double.PositiveInfinity,
+            double.NaN,
+            0,
+            0,
+            null,
+            null,
+            null);
+        return layout.WidthIncludingTrailingWhitespace;
+    }
+
+    // Skia 原生文字渲染使用的字体（与应用内 Microsoft YaHei 保持一致），进程内复用
+    private static readonly SKTypeface s_skiaTextTypeface =
+        SKTypeface.FromFamilyName("Microsoft YaHei", SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
+        ?? SKTypeface.Default;
+
+    private static readonly SKTypeface s_skiaTextTypefaceBold =
+        SKTypeface.FromFamilyName("Microsoft YaHei", SKFontStyleWeight.SemiBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
+        ?? SKTypeface.Default;
+
+    private static SKFont CreateSkFont(double fontSize, bool bold) =>
+        new(bold ? s_skiaTextTypefaceBold : s_skiaTextTypeface, (float)Math.Max(1.0, fontSize));
+
+    private static double GetSkiaBaselineOffset(double fontSize, bool bold)
+    {
+        using var font = CreateSkFont(fontSize, bold);
+        return -font.Metrics.Ascent;
+    }
+
+    private static double GetSkiaLineAdvance(double fontSize, bool bold)
+    {
+        using var font = CreateSkFont(fontSize, bold);
+        var metrics = font.Metrics;
+        double advance = metrics.Descent - metrics.Ascent + metrics.Leading;
+        return advance > 0 ? advance : fontSize * 1.25;
+    }
 
     private static Color GetTextOutlineColor(Color textColor)
     {
@@ -143,7 +224,9 @@ public partial class RecordingAnnotationWindow : Window
 
         if (_inlineTextBox == null) return;
 
+        _editingStroke = null;
         _textCenterAnchor = pt;
+        _textFixedLeft = null;
         _inlineTextBox.Text = string.Empty;
 
         _inlineTextBox.FontSize = _currentFontSize;
@@ -162,6 +245,53 @@ public partial class RecordingAnnotationWindow : Window
         _textOutline.InvalidateVisual();
     }
 
+    /// <summary>
+    /// 重新编辑已有文字笔迹：加载原文字、字号与颜色，并保持原左上角位置不动。
+    /// </summary>
+    public void BeginEditStroke(ScreenAnnotationStroke stroke)
+    {
+        if (stroke.Tool != ScreenAnnotationTool.Text) return;
+
+        CommitInlineText();
+        _canvas.ClearSelection();
+
+        if (_inlineTextBox == null) return;
+
+        _editingStroke = stroke;
+        // 垂直方向沿用原文字块中心展开；水平方向固定回原落笔点，左对齐下输入框不会整体右移
+        var inkBounds = _canvas.GetStrokeBounds(stroke);
+        _textCenterAnchor = inkBounds.Width > 0 && inkBounds.Height > 0
+            ? new Point(inkBounds.Center.X, inkBounds.Center.Y)
+            : null;
+        _textFixedLeft = stroke.StartPoint.X - 3;
+        _textInsertPoint = stroke.StartPoint;
+
+        // 编辑期间隐藏原笔迹，防止它与输入框中的文字同时显示（重影）
+        stroke.IsHidden = true;
+        _canvas.RefreshVisual();
+
+        // 沿用被编辑文字的字号/颜色/粗细，保证输入预览与最终落笔一致
+        _currentColor = stroke.Color;
+        _currentStrokeWidth = Math.Clamp(stroke.StrokeWidth, 1.0, 32.0);
+        _currentFontSize = stroke.FontSize > 0 ? stroke.FontSize : _currentFontSize;
+
+        _inlineTextBox.Text = stroke.Text ?? string.Empty;
+        _inlineTextBox.FontSize = _currentFontSize;
+        _inlineTextBox.FontWeight = _currentStrokeWidth <= 2.5 ? FontWeight.Normal : FontWeight.SemiBold;
+        _inlineTextBox.FontFamily = s_textFontFamily;
+
+        var brush = new SolidColorBrush(_currentColor);
+        _inlineTextBox.Foreground = brush;
+        _inlineTextBox.CaretBrush = brush;
+
+        AdjustInlineTextBoxSize();
+        _inlineTextBox.IsVisible = true;
+        _textOutline.IsVisible = true;
+        _inlineTextBox.Focus();
+        _inlineTextBox.CaretIndex = (_inlineTextBox.Text ?? string.Empty).Length;
+        _textOutline.InvalidateVisual();
+    }
+
     public void CommitInlineText()
     {
         if (_inlineTextBox == null || !_inlineTextBox.IsVisible) return;
@@ -175,11 +305,34 @@ public partial class RecordingAnnotationWindow : Window
         double textMaxWidth = double.PositiveInfinity;
         TextAlignment textAlign = TextAlignment.Left;
         bool pinnedToLiveLayout = _textOutline.TryGetCommittedTextLayout(
-            out startPoint, out textMaxWidth, out textAlign);
+            out startPoint, out textMaxWidth, out textAlign, out double baselineOffset, out double lineAdvance);
 
         _inlineTextBox.IsVisible = false;
         _textOutline.IsVisible = false;
         _textCenterAnchor = null;
+        _textFixedLeft = null;
+
+        // 编辑既有文字：原地更新内容/字号/颜色，文字清空则删除该标注
+        if (_editingStroke != null)
+        {
+            var target = _editingStroke;
+            _editingStroke = null;
+
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                _canvas.RemoveStroke(target);
+            }
+            else
+            {
+                target.IsHidden = false;
+                target.Text = text;
+                target.FontSize = _inlineTextBox.FontSize;
+                target.Color = _currentColor;
+                target.StrokeWidth = _currentStrokeWidth;
+                _canvas.RefreshVisual();
+            }
+            return;
+        }
 
         if (!string.IsNullOrWhiteSpace(text))
         {
@@ -197,7 +350,29 @@ public partial class RecordingAnnotationWindow : Window
                     new SolidColorBrush(_currentColor));
                 startPoint = new Point(anchor.X - probe.Width / 2.0, anchor.Y - probe.Height / 2.0);
             }
+            else if (!double.IsInfinity(textMaxWidth) && textMaxWidth > 0)
+            {
+                // TextBox 内文字按居/右对齐排版，而落笔统一左对齐：
+                // 把对齐产生的水平偏移折算进起点，文字视觉位置保持不动（与截图标注落笔方式一致）
+                double inkWidth = GetTextInkWidth(text, _inlineTextBox.FontSize, _currentStrokeWidth);
+                startPoint = textAlign switch
+                {
+                    TextAlignment.Center => new Point(startPoint.X + (textMaxWidth - inkWidth) / 2.0, startPoint.Y),
+                    TextAlignment.Right => new Point(startPoint.X + textMaxWidth - inkWidth, startPoint.Y),
+                    _ => startPoint
+                };
+            }
 
+            double fontSize = _inlineTextBox.FontSize;
+            bool bold = _currentStrokeWidth > 2.5;
+            if (!pinnedToLiveLayout || baselineOffset <= 0 || lineAdvance <= 0)
+            {
+                // 极端回退：用 Skia 字体度量得到基线与行距
+                baselineOffset = GetSkiaBaselineOffset(fontSize, bold);
+                lineAdvance = GetSkiaLineAdvance(fontSize, bold);
+            }
+
+            // 与截图标注完全一致：落笔统一左对齐、不限行宽，文字墨迹与选框天然重合
             var stroke = new ScreenAnnotationStroke
             {
                 Tool = ScreenAnnotationTool.Text,
@@ -206,37 +381,60 @@ public partial class RecordingAnnotationWindow : Window
                 StartPoint = startPoint,
                 EndPoint = startPoint,
                 Text = text,
-                FontSize = _inlineTextBox.FontSize,
-                TextMaxWidth = textMaxWidth,
-                TextAlign = textAlign
+                FontSize = fontSize,
+                TextMaxWidth = double.PositiveInfinity,
+                TextAlign = TextAlignment.Left,
+                TextBaselineRatio = baselineOffset / fontSize,
+                TextLineAdvanceRatio = lineAdvance / fontSize
             };
             _canvas.AddStroke(stroke);
         }
     }
 
-    private void AdjustInlineTextBoxSize()
+    private void AdjustInlineTextBoxSize(string? displayText = null)
     {
         if (_inlineTextBox == null) return;
-        string text = _inlineTextBox.Text ?? string.Empty;
+        // displayText 用于包含输入法组合串，避免组合过程中文字超出编辑框后被裁剪
+        string text = displayText ?? _inlineTextBox.Text ?? string.Empty;
         // 统一 \r\n / \r 为 \n，避免行尾残留 \r 参与宽度估算
         var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         double fontSize = _inlineTextBox.FontSize;
         double lineH = fontSize * 1.35;
 
+        // 用与最终渲染一致的字体度量真实行宽，避免长行超出编辑框导致填充被裁剪、只剩描边
+        var fontWeight = _currentStrokeWidth <= 2.5 ? FontWeight.Normal : FontWeight.SemiBold;
+        var typeface = new Typeface(_inlineTextBox.FontFamily, FontStyle.Normal, fontWeight);
+
         double maxLineLen = 0;
         foreach (var line in lines)
         {
-            double lineW = 0;
-            foreach (char ch in line)
-            {
-                lineW += (ch > 127) ? fontSize : (fontSize * 0.55);
-            }
-            if (lineW > maxLineLen) maxLineLen = lineW;
+            if (line.Length == 0) continue;
+            using var layout = new TextLayout(
+                line,
+                typeface,
+                fontSize,
+                Brushes.White,
+                TextAlignment.Left,
+                TextWrapping.NoWrap,
+                null,
+                null,
+                FlowDirection.LeftToRight,
+                double.PositiveInfinity,
+                double.PositiveInfinity,
+                double.NaN,
+                0,
+                0,
+                null,
+                null,
+                null);
+            maxLineLen = Math.Max(maxLineLen, layout.WidthIncludingTrailingWhitespace);
         }
 
-        double w = Math.Max(50, maxLineLen + fontSize + 20);
+        // 左对齐下不再为居中预留整字宽度：只留出光标与描边的余量，右侧边框紧贴光标
+        double w = Math.Max(28, maxLineLen + 14);
         double h = Math.Max(fontSize * 1.4, lines.Length * lineH + 12);
 
+        _inlineTextWidth = maxLineLen;
         _inlineTextBox.Width = w;
         _inlineTextBox.Height = h;
         ApplyInlineTextBoxPosition();
@@ -254,8 +452,13 @@ public partial class RecordingAnnotationWindow : Window
         double top = _textInsertPoint.Y;
         if (_textCenterAnchor is Point center)
         {
-            left = center.X - _inlineTextBox.Width / 2.0;
+            // 左对齐时按真实文字宽度居中，否则文字会整体偏到编辑框左侧
+            left = _textFixedLeft ?? (center.X - _inlineTextWidth / 2.0 - 3.0);
             top = center.Y - _inlineTextBox.Height / 2.0;
+        }
+        else if (_textFixedLeft is double fixedLeft)
+        {
+            left = fixedLeft;
         }
 
         Canvas.SetLeft(_inlineTextBox, left);
@@ -290,16 +493,27 @@ public partial class RecordingAnnotationWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        // 文字输入中让 TextBox 自己处理退格；仅在选中标注元素时删除
+        bool editingText = _inlineTextBox?.IsVisible == true;
+        if (!editingText && e.Key is Key.Back or Key.Delete && _canvas.HasSelection)
+        {
+            _canvas.DeleteSelection();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape)
         {
-            if (_currentTool == ScreenAnnotationTool.Laser)
+            if (_canvas.HasSelection)
             {
-                _canvas.ClearLaser();
-                _currentTool = ScreenAnnotationTool.Pen;
-                if (s_vm != null)
-                {
-                    s_vm.SelectedAnnotationToolIndex = 0;
-                }
+                _canvas.ClearSelection();
+                e.Handled = true;
+                return;
+            }
+
+            if (_currentTool != ScreenAnnotationTool.Select)
+            {
+                DeselectTool();
                 e.Handled = true;
                 return;
             }
@@ -510,6 +724,12 @@ public partial class RecordingAnnotationWindow : Window
 
         // 进入标注绘制模式：取消穿透，使窗口能够接收画笔拖拽
         s_sharedOverlay._isClickThrough = false;
+        // 恢复显示此前的标注笔迹（退出标注只是暂停显示，不清空内容）
+        s_sharedOverlay._annotationsVisible = true;
+
+        // 每次进入标注都回到“未选中任何工具”的选择模式：此时可直接拖拽/缩放已有标注元素
+        s_sharedOverlay._currentTool = ScreenAnnotationTool.Select;
+        s_sharedOverlay._canvas.ResetInteraction();
 
         if (!s_sharedOverlay.IsVisible)
         {
@@ -532,11 +752,15 @@ public partial class RecordingAnnotationWindow : Window
     public static void HideOverlay()
     {
         s_overlayHwnd = IntPtr.Zero;
-        if (s_sharedOverlay != null && s_sharedOverlay.IsVisible)
+        if (s_sharedOverlay != null)
         {
-            s_sharedOverlay.StopClickMonitoring();
-            s_sharedOverlay._isLiveCursorActive = false;
-            s_sharedOverlay.Hide();
+            s_sharedOverlay._annotationsVisible = false;
+            if (s_sharedOverlay.IsVisible)
+            {
+                s_sharedOverlay.StopClickMonitoring();
+                s_sharedOverlay._isLiveCursorActive = false;
+                s_sharedOverlay.Hide();
+            }
             Clear();
         }
     }
@@ -552,11 +776,13 @@ public partial class RecordingAnnotationWindow : Window
 
         if (s_sharedOverlay != null)
         {
+            // 退出标注只是暂停显示：保留已绘制的标注内容，下次开启标注时继续可见/可编辑
+            s_sharedOverlay._annotationsVisible = false;
+
             if (shouldKeepLive)
             {
-                // 若仍在录屏，切回完全穿透模式继续展示光标特效并维持捕获表面，清空墨迹但不关闭窗口
+                // 若仍在录屏，切回完全穿透模式继续展示光标特效并维持捕获表面，不关闭窗口
                 SetClickThrough(true);
-                Clear();
 
                 // 确保点击与光轨后台监控线程保持运行（若开启了实时光标特效）
                 if (s_sharedOverlay._clickMonitorCts == null && s_vm != null &&
@@ -570,7 +796,12 @@ public partial class RecordingAnnotationWindow : Window
             }
             else
             {
-                HideOverlay();
+                // 非录制状态：仅隐藏窗口，保留笔迹，下次开启标注时原样恢复
+                CommitActiveText();
+                s_overlayHwnd = IntPtr.Zero;
+                s_sharedOverlay.StopClickMonitoring();
+                s_sharedOverlay._isLiveCursorActive = false;
+                s_sharedOverlay.Hide();
             }
         }
         if (s_vm != null)
@@ -702,9 +933,23 @@ public partial class RecordingAnnotationWindow : Window
         if (s_sharedOverlay == null) return;
         CommitActiveText();
         s_sharedOverlay._currentTool = tool;
-        s_sharedOverlay._canvas.ClearLaser();
+        // 切换工具时清理激光/未完成笔迹与选区，避免选择手柄残留在新工具下
+        s_sharedOverlay._canvas.ResetInteraction();
         // 选择任何画笔/文字工具时自动取消穿透
         SetClickThrough(false);
+    }
+
+    /// <summary>取消当前选中的标注工具，回到可拖拽/缩放的选择模式。</summary>
+    public static void DeselectTool()
+    {
+        if (s_sharedOverlay == null) return;
+        CommitActiveText();
+        s_sharedOverlay._currentTool = ScreenAnnotationTool.Select;
+        s_sharedOverlay._canvas.ResetInteraction();
+        if (s_vm != null)
+        {
+            s_vm.SelectedAnnotationToolIndex = -1;
+        }
     }
 
     public static void SetFontSize(double fontSize)
@@ -792,6 +1037,33 @@ public partial class RecordingAnnotationWindow : Window
         private ScreenAnnotationStroke? _activeStroke;
         private Point _laserPosition;
         private bool _isLaserActive;
+
+        private enum SelectionPart
+        {
+            None,
+            Move,
+            ResizeNW,
+            ResizeNE,
+            ResizeSE,
+            ResizeSW
+        }
+
+        // 选择模式下被选中的标注元素及其拖拽/缩放状态（交互与截图标注保持一致）
+        private ScreenAnnotationStroke? _selectedStroke;
+        private SelectionPart _selectionPart = SelectionPart.None;
+        private bool _isTransformingSelection;
+        private bool _selectionMoved;
+        // 再次点击已选中的文字标注时进入编辑（拖拽超过阈值则视为移动）
+        private bool _reclickEditCandidate;
+        private Point _transformStartPoint;
+        private Point _transformLastPoint;
+        private Rect _initialSelectionBounds;
+        private List<Point> _initialPoints = new();
+        private Point _initialStartPoint;
+        private Point _initialEndPoint;
+        private double _initialFontSize;
+        private double _initialTextMaxWidth;
+        private StandardCursorType _currentCursorType = StandardCursorType.Arrow;
 
         private sealed class ClickRippleItem
         {
@@ -931,8 +1203,28 @@ public partial class RecordingAnnotationWindow : Window
         {
             _strokes.Add(stroke);
             _redoStack.Clear();
+            _selectedStroke = null;
             InvalidateVisual();
         }
+
+        public void RemoveStroke(ScreenAnnotationStroke stroke)
+        {
+            if (_strokes.Remove(stroke))
+            {
+                if (ReferenceEquals(_selectedStroke, stroke))
+                {
+                    _selectedStroke = null;
+                    _isTransformingSelection = false;
+                    _selectionPart = SelectionPart.None;
+                }
+                InvalidateVisual();
+            }
+        }
+
+        public void RefreshVisual() => InvalidateVisual();
+
+        /// <summary>获取笔迹的视觉外接框（供文字编辑框定位等复用）。</summary>
+        public Rect GetStrokeBounds(ScreenAnnotationStroke stroke) => GetSelectionBounds(stroke);
 
         public void Undo()
         {
@@ -941,6 +1233,12 @@ public partial class RecordingAnnotationWindow : Window
                 var last = _strokes[^1];
                 _strokes.RemoveAt(_strokes.Count - 1);
                 _redoStack.Push(last);
+                if (ReferenceEquals(_selectedStroke, last))
+                {
+                    _selectedStroke = null;
+                    _isTransformingSelection = false;
+                    _selectionPart = SelectionPart.None;
+                }
                 InvalidateVisual();
             }
         }
@@ -951,12 +1249,441 @@ public partial class RecordingAnnotationWindow : Window
             InvalidateVisual();
         }
 
+        // ==========================================
+        // 选择模式：命中检测、拖拽与四角缩放（与截图标注交互一致）
+        // ==========================================
+
+        public bool HasSelection => _selectedStroke != null;
+
+        /// <summary>删除当前选中的标注（Backspace / Delete），返回是否执行了删除。</summary>
+        public bool DeleteSelection()
+        {
+            if (_selectedStroke == null) return false;
+
+            var stroke = _selectedStroke;
+            _selectedStroke = null;
+            _isTransformingSelection = false;
+            _selectionPart = SelectionPart.None;
+            _reclickEditCandidate = false;
+            _strokes.Remove(stroke);
+            InvalidateVisual();
+            return true;
+        }
+
+        public void ClearSelection()
+        {
+            if (_selectedStroke == null) return;
+            _selectedStroke = null;
+            _isTransformingSelection = false;
+            _selectionPart = SelectionPart.None;
+            _reclickEditCandidate = false;
+            InvalidateVisual();
+        }
+
+        /// <summary>切换工具/重新进入标注时清理未完成的笔迹与选区，避免状态残留。</summary>
+        public void ResetInteraction()
+        {
+            _activeStroke = null;
+            _isLaserActive = false;
+            _selectedStroke = null;
+            _isTransformingSelection = false;
+            _selectionPart = SelectionPart.None;
+            _reclickEditCandidate = false;
+            UpdateCursor();
+            InvalidateVisual();
+        }
+
+        private void SetCursor(StandardCursorType type)
+        {
+            if (_currentCursorType == type && Cursor != null) return;
+            _currentCursorType = type;
+            Cursor = new Cursor(type);
+        }
+
+        private void UpdateCursor(Point? hover = null)
+        {
+            if (_owner._currentTool == ScreenAnnotationTool.Select)
+            {
+                if (hover is Point pt)
+                {
+                    var part = HitTestSelectionHandles(pt);
+                    SetCursor(part switch
+                    {
+                        SelectionPart.ResizeNW or SelectionPart.ResizeSE => StandardCursorType.TopLeftCorner,
+                        SelectionPart.ResizeNE or SelectionPart.ResizeSW => StandardCursorType.TopRightCorner,
+                        SelectionPart.Move => StandardCursorType.SizeAll,
+                        _ => HitTestAnyStroke(pt) != null ? StandardCursorType.Hand : StandardCursorType.Arrow
+                    });
+                }
+                else
+                {
+                    SetCursor(StandardCursorType.Arrow);
+                }
+                return;
+            }
+
+            SetCursor(_owner._currentTool == ScreenAnnotationTool.Text
+                ? StandardCursorType.Ibeam
+                : StandardCursorType.Cross);
+        }
+
+        private ScreenAnnotationStroke? HitTestAnyStroke(Point pt)
+        {
+            for (int i = _strokes.Count - 1; i >= 0; i--)
+            {
+                if (_strokes[i].IsHidden) continue;
+                if (HitTestStroke(_strokes[i], pt)) return _strokes[i];
+            }
+            return null;
+        }
+
+        private ScreenAnnotationStroke? HitTestTextStroke(Point pt)
+        {
+            for (int i = _strokes.Count - 1; i >= 0; i--)
+            {
+                var stroke = _strokes[i];
+                if (stroke.IsHidden) continue;
+                if (stroke.Tool == ScreenAnnotationTool.Text && GetSelectionBounds(stroke).Contains(pt))
+                {
+                    return stroke;
+                }
+            }
+            return null;
+        }
+
+        private static bool HitTestStroke(ScreenAnnotationStroke stroke, Point pt)
+        {
+            switch (stroke.Tool)
+            {
+                case ScreenAnnotationTool.Pen:
+                    {
+                        if (stroke.Points.Count == 1)
+                        {
+                            double tol = Math.Max(stroke.StrokeWidth + 4, 8);
+                            return Distance(pt, stroke.Points[0]) <= tol;
+                        }
+
+                        double tolSeg = Math.Max(stroke.StrokeWidth + 4, 8);
+                        for (int i = 0; i < stroke.Points.Count - 1; i++)
+                        {
+                            if (DistanceToSegment(pt, stroke.Points[i], stroke.Points[i + 1]) <= tolSeg)
+                            {
+                                return true;
+                            }
+                        }
+                        return false;
+                    }
+
+                case ScreenAnnotationTool.Arrow:
+                    {
+                        double tol = Math.Max(stroke.StrokeWidth + 4, 10);
+                        if (DistanceToSegment(pt, stroke.StartPoint, stroke.EndPoint) <= tol) return true;
+                        return Distance(pt, stroke.EndPoint) <= tol * 2;
+                    }
+
+                case ScreenAnnotationTool.Rectangle:
+                    {
+                        var box = RectFromPoints(stroke.StartPoint, stroke.EndPoint);
+                        double tol = Math.Max(stroke.StrokeWidth + 4, 8);
+                        var outer = box.Inflate(tol);
+                        if (!outer.Contains(pt)) return false;
+                        if (box.Width <= tol * 2 || box.Height <= tol * 2) return true;
+                        return !box.Deflate(tol).Contains(pt);
+                    }
+
+                case ScreenAnnotationTool.Ellipse:
+                    {
+                        var box = RectFromPoints(stroke.StartPoint, stroke.EndPoint);
+                        if (box.Width <= 0 || box.Height <= 0) return false;
+
+                        double tol = Math.Max(stroke.StrokeWidth + 4, 8);
+                        if (!box.Inflate(tol).Contains(pt)) return false;
+
+                        double cx = box.Center.X;
+                        double cy = box.Center.Y;
+                        double a = box.Width / 2.0;
+                        double b = box.Height / 2.0;
+                        if (a <= tol || b <= tol) return true;
+
+                        double dx = pt.X - cx;
+                        double dy = pt.Y - cy;
+                        double outerA = a + tol;
+                        double outerB = b + tol;
+                        double innerA = Math.Max(1.0, a - tol);
+                        double innerB = Math.Max(1.0, b - tol);
+
+                        double distOuter = (dx * dx) / (outerA * outerA) + (dy * dy) / (outerB * outerB);
+                        double distInner = (dx * dx) / (innerA * innerA) + (dy * dy) / (innerB * innerB);
+                        return distOuter <= 1.0 && distInner >= 1.0;
+                    }
+
+                case ScreenAnnotationTool.Text:
+                    return GetSelectionBounds(stroke).Contains(pt);
+            }
+
+            return false;
+        }
+
+        private static Rect RectFromPoints(Point p1, Point p2)
+        {
+            double x = Math.Min(p1.X, p2.X);
+            double y = Math.Min(p1.Y, p2.Y);
+            return new Rect(x, y, Math.Abs(p1.X - p2.X), Math.Abs(p1.Y - p2.Y));
+        }
+
+        private static double Distance(Point a, Point b)
+        {
+            double dx = a.X - b.X;
+            double dy = a.Y - b.Y;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        private static double DistanceToSegment(Point p, Point a, Point b)
+        {
+            double dx = b.X - a.X;
+            double dy = b.Y - a.Y;
+            double lenSq = dx * dx + dy * dy;
+            if (lenSq < 0.0001)
+            {
+                return Distance(p, a);
+            }
+
+            double t = ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / lenSq;
+            t = Math.Clamp(t, 0.0, 1.0);
+            return Distance(p, new Point(a.X + dx * t, a.Y + dy * t));
+        }
+
+        private static Rect GetSelectionBounds(ScreenAnnotationStroke stroke)
+        {
+            switch (stroke.Tool)
+            {
+                case ScreenAnnotationTool.Pen:
+                    {
+                        if (stroke.Points.Count == 0) return default;
+                        double minX = double.MaxValue, minY = double.MaxValue;
+                        double maxX = double.MinValue, maxY = double.MinValue;
+                        foreach (var p in stroke.Points)
+                        {
+                            if (p.X < minX) minX = p.X;
+                            if (p.X > maxX) maxX = p.X;
+                            if (p.Y < minY) minY = p.Y;
+                            if (p.Y > maxY) maxY = p.Y;
+                        }
+                        double pad = Math.Max(stroke.StrokeWidth / 2.0, 3.0) + 2;
+                        return new Rect(minX - pad, minY - pad, maxX - minX + pad * 2, maxY - minY + pad * 2);
+                    }
+
+                case ScreenAnnotationTool.Arrow:
+                    {
+                        double pad = Math.Max(stroke.StrokeWidth * 2.0, 14.0);
+                        var r = RectFromPoints(stroke.StartPoint, stroke.EndPoint);
+                        return r.Inflate(pad);
+                    }
+
+                case ScreenAnnotationTool.Rectangle:
+                case ScreenAnnotationTool.Ellipse:
+                    return RectFromPoints(stroke.StartPoint, stroke.EndPoint)
+                        .Inflate(stroke.StrokeWidth / 2.0 + 2);
+
+                case ScreenAnnotationTool.Text:
+                    {
+                        double fontSize = stroke.FontSize > 0 ? stroke.FontSize : 40.0;
+                        if (string.IsNullOrEmpty(stroke.Text))
+                        {
+                            return new Rect(stroke.StartPoint, new Size(20, fontSize));
+                        }
+
+                        // 与 Skia 原生落笔完全一致的度量：选框、命中、拖动都贴住实际字形
+                        bool bold = stroke.StrokeWidth > 2.5;
+                        var lines = stroke.Text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+                        using var font = CreateSkFont(fontSize, bold);
+
+                        float textWidth = 0;
+                        foreach (var line in lines)
+                        {
+                            textWidth = Math.Max(textWidth, font.MeasureText(line));
+                        }
+
+                        var metrics = font.Metrics;
+                        // 描边按字号外扩一圈，选框需把描边范围一并包住
+                        double outline = GetTextOutlineRadius(fontSize);
+                        double lineAdvance = Math.Max(fontSize * 0.5, stroke.TextLineAdvanceRatio * fontSize);
+                        double baselineOffset = Math.Max(0, stroke.TextBaselineRatio * fontSize);
+
+                        double top = stroke.StartPoint.Y + baselineOffset + metrics.Ascent - outline;
+                        double bottom = stroke.StartPoint.Y + baselineOffset + (lines.Length - 1) * lineAdvance + metrics.Descent + outline;
+                        double width = Math.Max(textWidth, 8) + outline * 2;
+                        return new Rect(
+                            stroke.StartPoint.X - outline,
+                            top,
+                            width,
+                            Math.Max(bottom - top, fontSize * 0.5));
+                    }
+            }
+
+            return default;
+        }
+
+        private SelectionPart HitTestSelectionHandles(Point pt)
+        {
+            if (_selectedStroke == null) return SelectionPart.None;
+
+            var box = GetSelectionBounds(_selectedStroke);
+            if (box.Width <= 0.01 && box.Height <= 0.01) return SelectionPart.None;
+
+            const double tol = 10.0;
+            if (Math.Abs(pt.X - box.Left) <= tol && Math.Abs(pt.Y - box.Top) <= tol) return SelectionPart.ResizeNW;
+            if (Math.Abs(pt.X - box.Right) <= tol && Math.Abs(pt.Y - box.Top) <= tol) return SelectionPart.ResizeNE;
+            if (Math.Abs(pt.X - box.Right) <= tol && Math.Abs(pt.Y - box.Bottom) <= tol) return SelectionPart.ResizeSE;
+            if (Math.Abs(pt.X - box.Left) <= tol && Math.Abs(pt.Y - box.Bottom) <= tol) return SelectionPart.ResizeSW;
+
+            return box.Contains(pt) ? SelectionPart.Move : SelectionPart.None;
+        }
+
+        private void BeginSelectionTransform(SelectionPart part, Point pt)
+        {
+            if (_selectedStroke == null) return;
+
+            _selectionPart = part;
+            _isTransformingSelection = true;
+            _selectionMoved = false;
+            _transformStartPoint = pt;
+            _transformLastPoint = pt;
+            _initialSelectionBounds = GetSelectionBounds(_selectedStroke);
+            _initialPoints = _selectedStroke.Points.ToList();
+            _initialStartPoint = _selectedStroke.StartPoint;
+            _initialEndPoint = _selectedStroke.EndPoint;
+            _initialFontSize = _selectedStroke.FontSize;
+            _initialTextMaxWidth = _selectedStroke.TextMaxWidth;
+        }
+
+        private void UpdateSelectionTransform(Point pt)
+        {
+            if (_selectedStroke == null || !_isTransformingSelection) return;
+
+            if (_selectionPart == SelectionPart.Move)
+            {
+                double dx = pt.X - _transformLastPoint.X;
+                double dy = pt.Y - _transformLastPoint.Y;
+                if (dx != 0 || dy != 0)
+                {
+                    _selectedStroke.MoveBy(dx, dy);
+                }
+                double totalDx = pt.X - _transformStartPoint.X;
+                double totalDy = pt.Y - _transformStartPoint.Y;
+                if (totalDx * totalDx + totalDy * totalDy >= 16)
+                {
+                    _selectionMoved = true;
+                }
+                _transformLastPoint = pt;
+                InvalidateVisual();
+                return;
+            }
+
+            var init = _initialSelectionBounds;
+            double initW = Math.Max(init.Width, 1);
+            double initH = Math.Max(init.Height, 1);
+            double aspect = initW / initH;
+            double dxTotal = pt.X - _transformStartPoint.X;
+            double dyTotal = pt.Y - _transformStartPoint.Y;
+
+            double scale;
+            switch (_selectionPart)
+            {
+                case SelectionPart.ResizeSE:
+                    scale = Math.Abs(dxTotal) >= Math.Abs(dyTotal) * aspect
+                        ? (initW + dxTotal) / initW
+                        : (initH + dyTotal) / initH;
+                    break;
+                case SelectionPart.ResizeNW:
+                    scale = Math.Abs(dxTotal) >= Math.Abs(dyTotal) * aspect
+                        ? (initW - dxTotal) / initW
+                        : (initH - dyTotal) / initH;
+                    break;
+                case SelectionPart.ResizeNE:
+                    scale = Math.Abs(dxTotal) >= Math.Abs(dyTotal) * aspect
+                        ? (initW + dxTotal) / initW
+                        : (initH - dyTotal) / initH;
+                    break;
+                case SelectionPart.ResizeSW:
+                    scale = Math.Abs(dxTotal) >= Math.Abs(dyTotal) * aspect
+                        ? (initW - dxTotal) / initW
+                        : (initH + dyTotal) / initH;
+                    break;
+                default:
+                    return;
+            }
+
+            double minScale = Math.Max(10.0 / initW, 10.0 / initH);
+            scale = Math.Max(minScale, scale);
+
+            double newW = initW * scale;
+            double newH = initH * scale;
+            Rect newRect = _selectionPart switch
+            {
+                SelectionPart.ResizeSE => new Rect(init.Left, init.Top, newW, newH),
+                SelectionPart.ResizeNW => new Rect(init.Right - newW, init.Bottom - newH, newW, newH),
+                SelectionPart.ResizeNE => new Rect(init.Left, init.Bottom - newH, newW, newH),
+                SelectionPart.ResizeSW => new Rect(init.Right - newW, init.Top, newW, newH),
+                _ => init
+            };
+
+            ApplySelectionScale(newRect);
+            InvalidateVisual();
+        }
+
+        /// <summary>按缩放后的外接矩形重排笔迹几何（画笔轨迹、起止点、文字字号同步缩放）。</summary>
+        private void ApplySelectionScale(Rect newRect)
+        {
+            if (_selectedStroke == null) return;
+
+            var init = _initialSelectionBounds;
+            double sx = init.Width > 0.001 ? newRect.Width / init.Width : 1.0;
+            double sy = init.Height > 0.001 ? newRect.Height / init.Height : 1.0;
+
+            Point Map(Point p) => new(
+                newRect.Left + (p.X - init.Left) * sx,
+                newRect.Top + (p.Y - init.Top) * sy);
+
+            if (_selectedStroke.Tool == ScreenAnnotationTool.Pen)
+            {
+                _selectedStroke.Points.Clear();
+                foreach (var p in _initialPoints)
+                {
+                    _selectedStroke.Points.Add(Map(p));
+                }
+            }
+
+            _selectedStroke.StartPoint = Map(_initialStartPoint);
+            _selectedStroke.EndPoint = Map(_initialEndPoint);
+
+            if (_selectedStroke.Tool == ScreenAnnotationTool.Text)
+            {
+                double scale = Math.Max(sx, sy);
+                _selectedStroke.FontSize = Math.Clamp(_initialFontSize * scale, 8.0, 400.0);
+                if (!double.IsInfinity(_initialTextMaxWidth) && _initialTextMaxWidth > 0)
+                {
+                    _selectedStroke.TextMaxWidth = _initialTextMaxWidth * sx;
+                }
+            }
+        }
+
+        private void EndSelectionTransform()
+        {
+            _isTransformingSelection = false;
+            _selectionPart = SelectionPart.None;
+        }
+
         public void Clear()
         {
             _strokes.Clear();
             _redoStack.Clear();
             _activeStroke = null;
             _isLaserActive = false;
+            _selectedStroke = null;
+            _isTransformingSelection = false;
+            _selectionPart = SelectionPart.None;
+            _reclickEditCandidate = false;
             lock (_activeRipples)
             {
                 _activeRipples.Clear();
@@ -978,6 +1705,10 @@ public partial class RecordingAnnotationWindow : Window
                 _isLaserActive = false;
                 InvalidateVisual();
             }
+            else if (_owner._currentTool == ScreenAnnotationTool.Select)
+            {
+                UpdateCursor();
+            }
         }
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -988,16 +1719,10 @@ public partial class RecordingAnnotationWindow : Window
             var ptProps = e.GetCurrentPoint(this).Properties;
             if (ptProps.IsRightButtonPressed)
             {
-                // 如果当前正在使用激光笔，右键单击优先关闭激光笔并切回画笔
+                // 如果当前正在使用激光笔，右键单击优先关闭激光笔并回到未选中工具的选择模式
                 if (_owner._currentTool == ScreenAnnotationTool.Laser)
                 {
-                    _isLaserActive = false;
-                    _owner._currentTool = ScreenAnnotationTool.Pen;
-                    if (s_vm != null)
-                    {
-                        s_vm.SelectedAnnotationToolIndex = 0;
-                    }
-                    InvalidateVisual();
+                    DeselectTool();
                     e.Handled = true;
                     return;
                 }
@@ -1012,9 +1737,67 @@ public partial class RecordingAnnotationWindow : Window
 
             var pt = e.GetPosition(this);
 
+            // 未选中任何工具：选择模式，拖拽已有标注或按四角手柄缩放
+            if (_owner._currentTool == ScreenAnnotationTool.Select)
+            {
+                if (_owner._inlineTextBox != null && _owner._inlineTextBox.IsVisible)
+                {
+                    _owner.CommitInlineText();
+                }
+
+                e.Pointer.Capture(this);
+                e.Handled = true;
+
+                var hit = HitTestAnyStroke(pt);
+
+                if (_selectedStroke != null)
+                {
+                    var handle = HitTestSelectionHandles(pt);
+                    if (handle != SelectionPart.None)
+                    {
+                        // 落点在已选中文字内部（Move 命中）时，松开后进入编辑；
+                        // 拖拽超过阈值则仍按移动处理
+                        _reclickEditCandidate = handle == SelectionPart.Move
+                            && hit != null
+                            && hit.Tool == ScreenAnnotationTool.Text
+                            && ReferenceEquals(hit, _selectedStroke);
+                        BeginSelectionTransform(handle, pt);
+                        return;
+                    }
+                }
+
+                // 再次点击已选中的文字标注：松开时进入编辑（拖拽超过阈值则按移动处理）
+                _reclickEditCandidate = hit != null
+                    && hit.Tool == ScreenAnnotationTool.Text
+                    && ReferenceEquals(hit, _selectedStroke);
+                _selectedStroke = hit;
+                if (hit != null)
+                {
+                    BeginSelectionTransform(SelectionPart.Move, pt);
+                }
+                else
+                {
+                    _isTransformingSelection = false;
+                    _selectionPart = SelectionPart.None;
+                }
+
+                UpdateCursor(pt);
+                InvalidateVisual();
+                return;
+            }
+
             if (_owner._currentTool == ScreenAnnotationTool.Text)
             {
-                _owner.BeginEditText(pt);
+                // 文字工具下点击已有文字直接进入编辑，否则在点击处新建文字
+                var hitText = HitTestTextStroke(pt);
+                if (hitText != null)
+                {
+                    _owner.BeginEditStroke(hitText);
+                }
+                else
+                {
+                    _owner.BeginEditText(pt);
+                }
                 e.Handled = true;
                 return;
             }
@@ -1056,6 +1839,19 @@ public partial class RecordingAnnotationWindow : Window
 
             var pt = e.GetPosition(this);
 
+            if (_owner._currentTool == ScreenAnnotationTool.Select)
+            {
+                if (_isTransformingSelection)
+                {
+                    UpdateSelectionTransform(pt);
+                    e.Handled = true;
+                    return;
+                }
+
+                UpdateCursor(pt);
+                return;
+            }
+
             if (_owner._currentTool == ScreenAnnotationTool.Laser)
             {
                 _laserPosition = pt;
@@ -1081,6 +1877,34 @@ public partial class RecordingAnnotationWindow : Window
         {
             base.OnPointerReleased(e);
             if (_owner._isClickThrough || _owner._currentTool == ScreenAnnotationTool.Text) return;
+
+            if (_owner._currentTool == ScreenAnnotationTool.Select)
+            {
+                e.Pointer.Capture(null);
+
+                bool wasTransforming = _isTransformingSelection;
+                bool shouldEditText = wasTransforming
+                    && _selectionPart == SelectionPart.Move
+                    && _reclickEditCandidate
+                    && !_selectionMoved
+                    && _selectedStroke != null;
+                var editTarget = shouldEditText ? _selectedStroke : null;
+
+                _reclickEditCandidate = false;
+                EndSelectionTransform();
+
+                if (editTarget != null)
+                {
+                    _owner.BeginEditStroke(editTarget);
+                }
+
+                if (wasTransforming)
+                {
+                    UpdateCursor(e.GetPosition(this));
+                    e.Handled = true;
+                }
+                return;
+            }
 
             e.Pointer.Capture(null);
 
@@ -1115,35 +1939,37 @@ public partial class RecordingAnnotationWindow : Window
             // 绘制极低透明度像素（Alpha=1），确保整个画布几何区域常驻 Avalonia 命中测试渲染树
             context.DrawRectangle(new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), null, new Rect(Bounds.Size));
 
-            // 1. 绘制历史所有已完成笔迹
-            foreach (var stroke in _strokes)
+            // 标注内容仅在标注模式开启时绘制；退出标注 = 暂停显示但保留笔迹
+            if (_owner._annotationsVisible)
             {
-                RenderStroke(context, stroke);
+                // 1-2. 所有笔迹（含进行中的预览）统一交给 Skia 原生渲染：
+                // 文字用 SKPaint StrokeAndFill 一次成笔，与截图标注的实现保持一致
+                context.Custom(new SkiaStrokesDrawOperation(_strokes, _activeStroke, Bounds));
+
+                // 3. 选择模式：绘制选中标注的外框与四角缩放手柄
+                if (_selectedStroke != null && _owner._currentTool == ScreenAnnotationTool.Select)
+                {
+                    RenderSelection(context, _selectedStroke);
+                }
+
+                // 4. 绘制激光笔
+                if (_isLaserActive && _owner._currentTool == ScreenAnnotationTool.Laser)
+                {
+                    // 红色发光外光圈
+                    var glowBrush = new SolidColorBrush(Color.FromArgb(80, 255, 77, 79));
+                    context.DrawEllipse(glowBrush, null, _laserPosition, 16, 16);
+
+                    // 核心纯红亮点
+                    var coreBrush = new SolidColorBrush(Color.FromRgb(255, 77, 79));
+                    context.DrawEllipse(coreBrush, null, _laserPosition, 5, 5);
+
+                    // 中心白芯
+                    var whiteBrush = new SolidColorBrush(Color.FromRgb(255, 255, 255));
+                    context.DrawEllipse(whiteBrush, null, _laserPosition, 2, 2);
+                }
             }
 
-            // 2. 绘制当前正在拖拽的笔迹预览
-            if (_activeStroke != null)
-            {
-                RenderStroke(context, _activeStroke);
-            }
-
-            // 3. 绘制激光笔
-            if (_isLaserActive && _owner._currentTool == ScreenAnnotationTool.Laser)
-            {
-                // 红色发光外光圈
-                var glowBrush = new SolidColorBrush(Color.FromArgb(80, 255, 77, 79));
-                context.DrawEllipse(glowBrush, null, _laserPosition, 16, 16);
-
-                // 核心纯红亮点
-                var coreBrush = new SolidColorBrush(Color.FromRgb(255, 77, 79));
-                context.DrawEllipse(coreBrush, null, _laserPosition, 5, 5);
-
-                // 中心白芯
-                var whiteBrush = new SolidColorBrush(Color.FromRgb(255, 255, 255));
-                context.DrawEllipse(whiteBrush, null, _laserPosition, 2, 2);
-            }
-
-            // 4. 绘制桌面实时点击水波纹 (350ms 扩散淡出圆环)
+            // 5. 绘制桌面实时点击水波纹 (350ms 扩散淡出圆环)
             lock (_activeRipples)
             {
                 if (_activeRipples.Count > 0)
@@ -1181,7 +2007,7 @@ public partial class RecordingAnnotationWindow : Window
                 }
             }
 
-            // 5. 绘制桌面实时流光光轨 (Cursor Trail - 连续圆润流光平滑曲线)
+            // 6. 绘制桌面实时流光光轨 (Cursor Trail - 连续圆润流光平滑曲线)
             lock (_activeTrail)
             {
                 if (_activeTrail.Count >= 2)
@@ -1301,181 +2127,273 @@ public partial class RecordingAnnotationWindow : Window
             }
         }
 
-        private static void RenderStroke(DrawingContext context, ScreenAnnotationStroke stroke)
+        private static void RenderSelection(DrawingContext context, ScreenAnnotationStroke stroke)
         {
-            var brush = new SolidColorBrush(stroke.Color);
-            var pen = new Pen(brush, stroke.StrokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            var box = GetSelectionBounds(stroke);
+            if (box.Width <= 0 || box.Height <= 0) return;
 
-            switch (stroke.Tool)
+            var accent = Color.FromRgb(64, 169, 255);
+            var borderPen = new Pen(new SolidColorBrush(accent), 1.5);
+            context.DrawRectangle(new SolidColorBrush(Color.FromArgb(20, 64, 169, 255)), borderPen, box, 2, 2);
+
+            const double handleSize = 9.0;
+            var handleFill = new SolidColorBrush(Colors.White);
+            var handlePen = new Pen(new SolidColorBrush(Color.FromRgb(14, 99, 156)), 1.5);
+            var corners = new[] { box.TopLeft, box.TopRight, box.BottomRight, box.BottomLeft };
+            foreach (var corner in corners)
             {
-                case ScreenAnnotationTool.Pen:
-                    DrawPen(context, pen, stroke.Points);
-                    break;
-                case ScreenAnnotationTool.Arrow:
-                    DrawArrow(context, pen, brush, stroke.StartPoint, stroke.EndPoint);
-                    break;
-                case ScreenAnnotationTool.Rectangle:
-                    DrawRectangle(context, pen, stroke.StartPoint, stroke.EndPoint);
-                    break;
-                case ScreenAnnotationTool.Ellipse:
-                    DrawEllipse(context, pen, stroke.StartPoint, stroke.EndPoint);
-                    break;
-                case ScreenAnnotationTool.Text:
-                    DrawText(context, stroke);
-                    break;
+                var handleRect = new Rect(
+                    corner.X - handleSize / 2.0,
+                    corner.Y - handleSize / 2.0,
+                    handleSize,
+                    handleSize);
+                context.DrawRectangle(handleFill, handlePen, handleRect, 1.5, 1.5);
             }
         }
 
-        private static readonly FontFamily s_fontFamily = new("Microsoft YaHei, Segoe UI, sans-serif");
-
-        private static void DrawText(DrawingContext context, ScreenAnnotationStroke stroke)
+        /// <summary>
+        /// 用 Skia 原生画布绘制所有标注笔迹。文字使用 StrokeAndFill 一次成笔（与截图标注一致），
+        /// 不再依赖 Avalonia 的多层文字描边，从根本上避免描边层/填充层分离导致的异常。
+        /// </summary>
+        private sealed class SkiaStrokesDrawOperation : ICustomDrawOperation
         {
-            if (string.IsNullOrEmpty(stroke.Text)) return;
+            private readonly StrokeSnapshot[] _strokes;
+            private readonly Rect _bounds;
 
-            double fontSize = stroke.FontSize > 0 ? stroke.FontSize : 40.0;
-            var fontWeight = stroke.StrokeWidth <= 2.5 ? FontWeight.Normal : FontWeight.SemiBold;
-            var typeface = new Typeface(s_fontFamily, FontStyle.Normal, fontWeight);
-
-            // 八向描边代替投影：不产生偏移阴影，同时保留任意背景上的可读性。
-            // 浅色文字用深色描边，深色文字用浅色描边，避免描边在同色背景上消失。
-            double outlineRadius = GetTextOutlineRadius(fontSize);
-            var outlineBrush = new SolidColorBrush(GetTextOutlineColor(stroke.Color));
-            var mainBrush = new SolidColorBrush(stroke.Color);
-            double maxWidth = !double.IsInfinity(stroke.TextMaxWidth) && stroke.TextMaxWidth > 0
-                ? stroke.TextMaxWidth
-                : double.PositiveInfinity;
-
-            // 与内联编辑时的 TextBox 使用同一套 TextLayout 参数（NoWrap + 相同行宽/对齐），
-            // 输入层与提交后的笔迹不会因换行策略不同而错位。
-            // 注意：TextRunCache 只按文本起始索引缓存字形、不区分前景色，两个 TextLayout 绝不能共用，
-            // 否则填充层会复用描边层的画刷，提交后文字会整段变成描边色。一次性绘制直接用独立缓存（null）。
-            using var outlineText = new TextLayout(
-                stroke.Text,
-                typeface,
-                fontSize,
-                outlineBrush,
-                stroke.TextAlign,
-                TextWrapping.NoWrap,
-                null,
-                null,
-                FlowDirection.LeftToRight,
-                maxWidth,
-                double.PositiveInfinity,
-                double.NaN,
-                0,
-                0,
-                null,
-                null,
-                null);
-
-            using var mainText = new TextLayout(
-                stroke.Text,
-                typeface,
-                fontSize,
-                mainBrush,
-                stroke.TextAlign,
-                TextWrapping.NoWrap,
-                null,
-                null,
-                FlowDirection.LeftToRight,
-                maxWidth,
-                double.PositiveInfinity,
-                double.NaN,
-                0,
-                0,
-                null,
-                null,
-                null);
-
-            foreach (var direction in s_textOutlineDirections)
+            public SkiaStrokesDrawOperation(IReadOnlyList<ScreenAnnotationStroke> strokes, ScreenAnnotationStroke? active, Rect bounds)
             {
-                outlineText.Draw(
-                    context,
-                    new Point(
-                        stroke.StartPoint.X + direction.X * outlineRadius,
-                        stroke.StartPoint.Y + direction.Y * outlineRadius));
-            }
-
-            mainText.Draw(context, stroke.StartPoint);
-        }
-
-        private static void DrawPen(DrawingContext context, Pen pen, IReadOnlyList<Point> points)
-        {
-            if (points.Count == 0) return;
-            if (points.Count == 1)
-            {
-                context.DrawEllipse(pen.Brush, null, points[0], pen.Thickness / 2, pen.Thickness / 2);
-                return;
-            }
-
-            var geom = new StreamGeometry();
-            using (var ctx = geom.Open())
-            {
-                ctx.BeginFigure(points[0], false);
-                for (int i = 1; i < points.Count; i++)
+                _bounds = bounds;
+                var list = new List<StrokeSnapshot>(strokes.Count + 1);
+                foreach (var stroke in strokes)
                 {
-                    ctx.LineTo(points[i]);
+                    if (stroke.IsHidden) continue;
+                    list.Add(StrokeSnapshot.From(stroke));
                 }
-                ctx.EndFigure(false);
+                if (active != null)
+                {
+                    list.Add(StrokeSnapshot.From(active));
+                }
+                _strokes = list.ToArray();
             }
-            context.DrawGeometry(null, pen, geom);
-        }
 
-        private static void DrawArrow(DrawingContext context, Pen pen, Brush brush, Point start, Point end)
-        {
-            double dx = end.X - start.X;
-            double dy = end.Y - start.Y;
-            double len = Math.Sqrt(dx * dx + dy * dy);
-            if (len < 4) return;
+            public Rect Bounds => _bounds;
 
-            // 绘制主干线
-            context.DrawLine(pen, start, end);
+            public bool HitTest(Point p) => false;
 
-            // 绘制端点箭头头
-            double angle = Math.Atan2(dy, dx);
-            double headLength = Math.Clamp(len * 0.25, 14, 28);
-            double headAngle = Math.PI / 6; // 30度角
+            public bool HitTest(Geometry geometry) => false;
 
-            Point p1 = new(
-                end.X - headLength * Math.Cos(angle - headAngle),
-                end.Y - headLength * Math.Sin(angle - headAngle));
-            Point p2 = new(
-                end.X - headLength * Math.Cos(angle + headAngle),
-                end.Y - headLength * Math.Sin(angle + headAngle));
+            public bool Equals(ICustomDrawOperation? other) => false;
 
-            var headGeom = new StreamGeometry();
-            using (var ctx = headGeom.Open())
+            public void Dispose()
             {
-                ctx.BeginFigure(end, true);
-                ctx.LineTo(p1);
-                ctx.LineTo(p2);
-                ctx.EndFigure(true);
             }
-            context.DrawGeometry(brush, pen, headGeom);
+
+            public void Render(ImmediateDrawingContext context)
+            {
+                if (_strokes.Length == 0) return;
+
+                var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();
+                if (leaseFeature == null) return;
+
+                using var lease = leaseFeature.Lease();
+                var canvas = lease.SkCanvas;
+
+                foreach (var stroke in _strokes)
+                {
+                    Draw(canvas, stroke);
+                }
+            }
+
+            private static void Draw(SKCanvas canvas, StrokeSnapshot stroke)
+            {
+                using var paint = new SKPaint
+                {
+                    Color = stroke.Color,
+                    IsAntialias = true,
+                    Style = SKPaintStyle.Stroke,
+                    StrokeWidth = stroke.Width,
+                    StrokeCap = SKStrokeCap.Round,
+                    StrokeJoin = SKStrokeJoin.Round
+                };
+
+                switch (stroke.Tool)
+                {
+                    case ScreenAnnotationTool.Pen:
+                        {
+                            if (stroke.Points.Length == 0) return;
+                            if (stroke.Points.Length == 1)
+                            {
+                                paint.Style = SKPaintStyle.Fill;
+                                canvas.DrawCircle(stroke.Points[0], Math.Max(stroke.Width / 2.0f, 0.5f), paint);
+                                return;
+                            }
+
+                            using var builder = new SKPathBuilder();
+                            builder.MoveTo(stroke.Points[0]);
+                            for (int i = 1; i < stroke.Points.Length; i++)
+                            {
+                                builder.LineTo(stroke.Points[i]);
+                            }
+                            using var path = builder.Detach();
+                            canvas.DrawPath(path, paint);
+                            return;
+                        }
+
+                    case ScreenAnnotationTool.Arrow:
+                        DrawArrow(canvas, stroke, paint);
+                        return;
+
+                    case ScreenAnnotationTool.Rectangle:
+                        {
+                            var rect = SKRect.Create(
+                                Math.Min(stroke.Start.X, stroke.End.X),
+                                Math.Min(stroke.Start.Y, stroke.End.Y),
+                                Math.Abs(stroke.End.X - stroke.Start.X),
+                                Math.Abs(stroke.End.Y - stroke.Start.Y));
+                            if (rect.Width < 1 && rect.Height < 1) return;
+                            canvas.DrawRoundRect(rect, 4, 4, paint);
+                            return;
+                        }
+
+                    case ScreenAnnotationTool.Ellipse:
+                        {
+                            float cx = (stroke.Start.X + stroke.End.X) / 2.0f;
+                            float cy = (stroke.Start.Y + stroke.End.Y) / 2.0f;
+                            float rx = Math.Abs(stroke.End.X - stroke.Start.X) / 2.0f;
+                            float ry = Math.Abs(stroke.End.Y - stroke.Start.Y) / 2.0f;
+                            if (rx < 1 && ry < 1) return;
+                            canvas.DrawOval(new SKRect(cx - rx, cy - ry, cx + rx, cy + ry), paint);
+                            return;
+                        }
+
+                    case ScreenAnnotationTool.Text:
+                        DrawText(canvas, stroke);
+                        return;
+                }
+            }
+
+            private static void DrawArrow(SKCanvas canvas, StrokeSnapshot stroke, SKPaint paint)
+            {
+                float dx = stroke.End.X - stroke.Start.X;
+                float dy = stroke.End.Y - stroke.Start.Y;
+                float len = MathF.Sqrt(dx * dx + dy * dy);
+                if (len < 4) return;
+
+                canvas.DrawLine(stroke.Start, stroke.End, paint);
+
+                float angle = MathF.Atan2(dy, dx);
+                float headLength = Math.Clamp(len * 0.25f, 14f, 28f);
+                float headAngle = MathF.PI / 6f;
+
+                var p1 = new SKPoint(
+                    stroke.End.X - headLength * MathF.Cos(angle - headAngle),
+                    stroke.End.Y - headLength * MathF.Sin(angle - headAngle));
+                var p2 = new SKPoint(
+                    stroke.End.X - headLength * MathF.Cos(angle + headAngle),
+                    stroke.End.Y - headLength * MathF.Sin(angle + headAngle));
+
+                using var builder = new SKPathBuilder();
+                builder.MoveTo(stroke.End);
+                builder.LineTo(p1);
+                builder.LineTo(p2);
+                builder.Close();
+
+                paint.Style = SKPaintStyle.StrokeAndFill;
+                using var head = builder.Detach();
+                canvas.DrawPath(head, paint);
+            }
+
+            private static void DrawText(SKCanvas canvas, StrokeSnapshot stroke)
+            {
+                if (string.IsNullOrEmpty(stroke.Text)) return;
+
+                using var font = CreateSkFont(stroke.FontSize, stroke.Bold);
+                var lines = stroke.Text.Split('\n');
+                float baseline = stroke.Start.Y + stroke.FontSize * stroke.BaselineRatio;
+                float advance = stroke.FontSize * stroke.LineAdvanceRatio;
+
+                // 描边层：Skia 原生文字描边（对比色外扩一圈），
+                // 浅色字配深色描边、深色字配浅色描边
+                float radius = (float)GetTextOutlineRadius(stroke.FontSize);
+                using (var outlinePaint = new SKPaint
+                {
+                    Color = stroke.OutlineColor,
+                    IsAntialias = true,
+                    Style = SKPaintStyle.Stroke,
+                    StrokeWidth = Math.Max(radius * 2f, 0.5f),
+                    StrokeJoin = SKStrokeJoin.Round,
+                    StrokeCap = SKStrokeCap.Round
+                })
+                {
+                    float y = baseline;
+                    foreach (var line in lines)
+                    {
+                        canvas.DrawText(line, stroke.Start.X, y, SKTextAlign.Left, font, outlinePaint);
+                        y += advance;
+                    }
+                }
+
+                // 填充层
+                using var fillPaint = new SKPaint
+                {
+                    Color = stroke.Color,
+                    IsAntialias = true,
+                    Style = SKPaintStyle.Fill
+                };
+                foreach (var line in lines)
+                {
+                    canvas.DrawText(line, stroke.Start.X, baseline, SKTextAlign.Left, font, fillPaint);
+                    baseline += advance;
+                }
+            }
+
+            private sealed class StrokeSnapshot
+            {
+                public ScreenAnnotationTool Tool;
+                public SKColor Color;
+                public SKColor OutlineColor;
+                public float Width;
+                public SKPoint[] Points = Array.Empty<SKPoint>();
+                public SKPoint Start;
+                public SKPoint End;
+                public string Text = string.Empty;
+                public float FontSize;
+                public float BaselineRatio;
+                public float LineAdvanceRatio;
+                public bool Bold;
+
+                public static StrokeSnapshot From(ScreenAnnotationStroke stroke)
+                {
+                    var outline = GetTextOutlineColor(stroke.Color);
+                    var snapshot = new StrokeSnapshot
+                    {
+                        Tool = stroke.Tool,
+                        Color = new SKColor(stroke.Color.R, stroke.Color.G, stroke.Color.B, stroke.Color.A),
+                        OutlineColor = new SKColor(outline.R, outline.G, outline.B, outline.A),
+                        Width = (float)stroke.StrokeWidth,
+                        Start = new SKPoint((float)stroke.StartPoint.X, (float)stroke.StartPoint.Y),
+                        End = new SKPoint((float)stroke.EndPoint.X, (float)stroke.EndPoint.Y),
+                        Text = stroke.Text ?? string.Empty,
+                        FontSize = (float)(stroke.FontSize > 0 ? stroke.FontSize : 40.0),
+                        BaselineRatio = (float)stroke.TextBaselineRatio,
+                        LineAdvanceRatio = (float)stroke.TextLineAdvanceRatio,
+                        Bold = stroke.StrokeWidth > 2.5
+                    };
+
+                    if (stroke.Tool == ScreenAnnotationTool.Pen)
+                    {
+                        snapshot.Points = new SKPoint[stroke.Points.Count];
+                        for (int i = 0; i < stroke.Points.Count; i++)
+                        {
+                            snapshot.Points[i] = new SKPoint((float)stroke.Points[i].X, (float)stroke.Points[i].Y);
+                        }
+                    }
+
+                    return snapshot;
+                }
+            }
         }
 
-        private static void DrawRectangle(DrawingContext context, Pen pen, Point p1, Point p2)
-        {
-            double x = Math.Min(p1.X, p2.X);
-            double y = Math.Min(p1.Y, p2.Y);
-            double w = Math.Abs(p1.X - p2.X);
-            double h = Math.Abs(p1.Y - p2.Y);
-            if (w < 1 && h < 1) return;
-
-            var rect = new Rect(x, y, w, h);
-            context.DrawRectangle(null, pen, rect, 4, 4);
-        }
-
-        private static void DrawEllipse(DrawingContext context, Pen pen, Point p1, Point p2)
-        {
-            double cx = (p1.X + p2.X) / 2.0;
-            double cy = (p1.Y + p2.Y) / 2.0;
-            double rx = Math.Abs(p1.X - p2.X) / 2.0;
-            double ry = Math.Abs(p1.Y - p2.Y) / 2.0;
-            if (rx < 1 && ry < 1) return;
-
-            context.DrawEllipse(null, pen, new Point(cx, cy), rx, ry);
-        }
     }
 
     /// <summary>
@@ -1495,12 +2413,22 @@ public partial class RecordingAnnotationWindow : Window
             IsVisible = false;
         }
 
-        /// <summary>取提交后应沿用的文字原点与行布局，保证输入层与最终笔迹完全重合。</summary>
-        public bool TryGetCommittedTextLayout(out Point origin, out double maxWidth, out TextAlignment textAlign)
+        /// <summary>
+        /// 取提交后应沿用的文字原点、行宽、对齐方式，以及首行基线与行距（供 Skia 落笔使用），
+        /// 保证输入层与最终笔迹完全重合。
+        /// </summary>
+        public bool TryGetCommittedTextLayout(
+            out Point origin,
+            out double maxWidth,
+            out TextAlignment textAlign,
+            out double baselineOffset,
+            out double lineAdvance)
         {
             origin = default;
             maxWidth = double.PositiveInfinity;
             textAlign = TextAlignment.Left;
+            baselineOffset = 0;
+            lineAdvance = 0;
 
             var textBox = _owner._inlineTextBox;
             if (textBox == null || !textBox.IsVisible)
@@ -1524,6 +2452,25 @@ public partial class RecordingAnnotationWindow : Window
             origin = new Point(position.X, position.Y + GetTextTop(_presenter, layout));
             maxWidth = layout.MaxWidth;
             textAlign = _presenter.TextAlignment;
+
+            double fontSize = _presenter.FontSize > 0 ? _presenter.FontSize : 40.0;
+            if (layout.TextLines.Count > 0)
+            {
+                baselineOffset = layout.TextLines[0].Baseline;
+                lineAdvance = layout.TextLines.Count > 1
+                    ? layout.TextLines[1].Baseline - layout.TextLines[0].Baseline
+                    : layout.TextLines[0].Height;
+                if (lineAdvance <= 0)
+                {
+                    lineAdvance = fontSize * 1.25;
+                }
+            }
+            else
+            {
+                baselineOffset = fontSize * 0.8;
+                lineAdvance = fontSize * 1.25;
+            }
+
             return true;
         }
 
@@ -1596,13 +2543,24 @@ public partial class RecordingAnnotationWindow : Window
             double top = GetTextTop(presenter, layout);
             double radius = GetTextOutlineRadius(presenter.FontSize);
 
-            foreach (var direction in s_textOutlineDirections)
+            // 与 TextBox 自身一致的裁剪范围：万一还有超界（如极长组合串），
+            // 也不会出现文字填充被裁掉、只剩白色描边的“幽灵文字”
+            var boxOrigin = textBox.TranslatePoint(new Point(0, 0), this);
+            if (boxOrigin is not Point clipOrigin)
             {
-                outline.Draw(
-                    context,
-                    new Point(
-                        position.X + direction.X * radius,
-                        position.Y + top + direction.Y * radius));
+                return;
+            }
+
+            using (context.PushClip(new Rect(clipOrigin, textBox.Bounds.Size)))
+            {
+                foreach (var direction in s_textOutlineDirections)
+                {
+                    outline.Draw(
+                        context,
+                        new Point(
+                            position.X + direction.X * radius,
+                            position.Y + top + direction.Y * radius));
+                }
             }
         }
 
@@ -1658,6 +2616,11 @@ public partial class RecordingAnnotationWindow : Window
             // 输入法组合串不属于 TextBox.Text，TextChanged 不会触发；单独跟着 PreeditText 刷新。
             if (e.Property == TextPresenter.PreeditTextProperty || e.Property == TextPresenter.CaretIndexProperty)
             {
+                if (e.Property == TextPresenter.PreeditTextProperty && sender is TextPresenter presenter)
+                {
+                    // 组合串也要参与编辑框宽度计算，避免输入法候选文字超出边框
+                    _owner.AdjustInlineTextBoxSize(GetDisplayText(presenter));
+                }
                 InvalidateVisual();
             }
         }

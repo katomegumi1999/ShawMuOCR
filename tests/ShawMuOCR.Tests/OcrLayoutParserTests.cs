@@ -179,6 +179,41 @@ public class OcrLayoutParserTests
     }
 
     [Fact]
+    public void SmartParagraph_SplitsTwoRowTableByAbsoluteGap()
+    {
+        // 表格两行：左右边缘完全对齐、整行宽度远超短条目上限、都没有句末标点，
+        // 只有「行距大于一行高」（横线 + 单元格内边距）能区分它和正文折行。
+        // 行距 40px = 2 倍行高，且首对行没有段内行距基线可用。
+        var blocks = new[]
+        {
+            Block("项目名称：核发441802003006GB00522地块规划设计条件", 10, 0, 800, 20),
+            Block("建设地址：清远市清城区东城街办长埔村村委会辖区内", 10, 60, 800, 80)
+        };
+
+        string result = Format(OcrTextLayoutMode.SmartParagraph, blocks);
+
+        Assert.Equal(
+            "项目名称：核发441802003006GB00522地块规划设计条件\n" +
+            "建设地址：清远市清城区东城街办长埔村村委会辖区内",
+            result);
+    }
+
+    [Fact]
+    public void SmartParagraph_StillMergesWhenFirstGapBelowLineHeight()
+    {
+        // 行距略大但仍在一行高以内（如 1.5 倍行距排版）不能被绝对上限误切
+        var blocks = new[]
+        {
+            Block("这是一段行距略大的正文，", 10, 0, 400, 20),
+            Block("仍然属于同一段。", 10, 36, 400, 56)
+        };
+
+        string result = Format(OcrTextLayoutMode.SmartParagraph, blocks);
+
+        Assert.Equal("这是一段行距略大的正文，仍然属于同一段。", result);
+    }
+
+    [Fact]
     public void SmartParagraph_KeepsCjkLinesWithoutSpaces()
     {
         var blocks = new[]

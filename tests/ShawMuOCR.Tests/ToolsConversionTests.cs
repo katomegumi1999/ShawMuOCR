@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using ShawMuOCR.Core.Tools;
 using ShawMuOCR.Services.Tools;
+using ShawMuOCR.ViewModels;
 using SkiaSharp;
 using Xunit;
 
@@ -166,6 +167,143 @@ public class ToolsConversionTests
         vm.IsWindowPoppedOut = true;
         vm.ReturnToMainHwnd();
         Assert.False(vm.IsWindowPoppedOut);
+    }
+
+    [Fact]
+    public void VideoMergeTimeline_AddDeduplicateReorderAndRemove()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "ShawMuOCR_MergeTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string a = Path.Combine(dir, "a.mp4");
+            string b = Path.Combine(dir, "b.mp4");
+            string c = Path.Combine(dir, "c.mp4");
+            foreach (string p in new[] { a, b, c })
+            {
+                File.WriteAllBytes(p, new byte[4]);
+            }
+
+            var vm = new ToolsViewModel();
+
+            // 首页拖入视频仍默认进切分页，拼接页使用独立时间轴
+            vm.HandleDroppedFiles(new[] { a });
+            Assert.Equal(ToolSubPage.VideoCut, vm.CurrentSubPage);
+            Assert.Single(vm.VideoFiles);
+            Assert.Empty(vm.MergeVideoFiles);
+
+            vm.OpenVideoMerge();
+            Assert.Equal(ToolSubPage.VideoMerge, vm.CurrentSubPage);
+
+            vm.AddMergeVideoFiles(new[] { a, b, c, a });
+            Assert.Equal(3, vm.MergeVideoFiles.Count);
+            Assert.Equal(a, vm.MergeVideoFiles[0].FilePath);
+            Assert.Equal(b, vm.MergeVideoFiles[1].FilePath);
+            Assert.Equal(c, vm.MergeVideoFiles[2].FilePath);
+            Assert.Same(vm.MergeVideoFiles[0], vm.SelectedMergeVideoFile);
+            Assert.StartsWith("a_", vm.VideoMergeFileName);
+            Assert.EndsWith("_merged", vm.VideoMergeFileName);
+
+            vm.MoveMergeVideoFile(0, 2);
+            Assert.Equal(b, vm.MergeVideoFiles[0].FilePath);
+            Assert.Equal(c, vm.MergeVideoFiles[1].FilePath);
+            Assert.Equal(a, vm.MergeVideoFiles[2].FilePath);
+
+            vm.RemoveMergeVideoFile(vm.MergeVideoFiles[1]);
+            Assert.Equal(2, vm.MergeVideoFiles.Count);
+            Assert.Equal(b, vm.MergeVideoFiles[0].FilePath);
+            Assert.Equal(a, vm.MergeVideoFiles[1].FilePath);
+
+            vm.RemoveMergeVideoFile(vm.SelectedMergeVideoFile!);
+            Assert.Single(vm.MergeVideoFiles);
+            Assert.Same(vm.MergeVideoFiles[0], vm.SelectedMergeVideoFile);
+
+            vm.ClearMergeVideoFiles();
+            Assert.Empty(vm.MergeVideoFiles);
+            Assert.Null(vm.SelectedMergeVideoFile);
+            Assert.Equal(string.Empty, vm.VideoMergeFileName);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void VideoMergeAutoName_KeepsTimestampOnlySourceName()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "ShawMuOCR_MergeTsOnly_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string first = Path.Combine(dir, "20251202_143000.mp4");
+            File.WriteAllBytes(first, new byte[4]);
+
+            var vm = new ToolsViewModel();
+            vm.OpenVideoMerge();
+            vm.AddMergeVideoFiles(new[] { first });
+
+            // 文件名本身只有时间戳：不移除，直接追加新时间戳
+            Assert.Matches(@"^20251202_143000_\d{8}_\d{6}_merged$", vm.VideoMergeFileName);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void VideoMergeAutoName_KeepsSourceTimestampWhenSwitchOff()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "ShawMuOCR_MergeTsSwitch_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string first = Path.Combine(dir, "录制_20251202_143000.mp4");
+            File.WriteAllBytes(first, new byte[4]);
+
+            var vm = new ToolsViewModel();
+            vm.OpenVideoMerge();
+            vm.AddMergeVideoFiles(new[] { first });
+            Assert.Matches(@"^录制_\d{8}_\d{6}_merged$", vm.VideoMergeFileName);
+
+            // 关闭开关后立即按原文件名重新生成
+            vm.RemoveSourceTimestamp = false;
+            Assert.Matches(@"^录制_20251202_143000_\d{8}_\d{6}_merged$", vm.VideoMergeFileName);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Theory]
+    [InlineData("录制_20251202_143000")]
+    [InlineData("录制_2025-12-02_14-30-00")]
+    [InlineData("录制_20251202143000")]
+    [InlineData("录制_20251202")]
+    public void VideoMergeAutoName_StripsTimestampFromSourceName(string stem)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "ShawMuOCR_MergeTs_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            string first = Path.Combine(dir, stem + ".mp4");
+            string second = Path.Combine(dir, stem + "_b.mp4");
+            File.WriteAllBytes(first, new byte[4]);
+            File.WriteAllBytes(second, new byte[4]);
+
+            var vm = new ToolsViewModel();
+            vm.OpenVideoMerge();
+            vm.AddMergeVideoFiles(new[] { first, second });
+
+            // 原文件名里的时间戳应先被移除，最终只保留一个新时间戳
+            Assert.Matches(@"^录制_\d{8}_\d{6}_merged$", vm.VideoMergeFileName);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
     }
 
     [Fact]

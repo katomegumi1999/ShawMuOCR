@@ -208,7 +208,7 @@ public partial class RecordingPageView : UserControl
             "Ellipse" => ScreenAnnotationTool.Ellipse,
             "Laser" => ScreenAnnotationTool.Laser,
             "Text" => ScreenAnnotationTool.Text,
-            _ => ScreenAnnotationTool.Pen
+            _ => ScreenAnnotationTool.Select
         };
         RecordingAnnotationWindow.SetTool(screenTool);
     }
