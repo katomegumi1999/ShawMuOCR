@@ -31,6 +31,12 @@ public sealed class RecordingService : IAsyncDisposable
     /// </summary>
     private static readonly ConcurrentDictionary<EncoderPreference, bool> s_hardwareCache = new();
 
+    /// <summary>
+    /// 内存自检结果：true = 已确认能正常出码流，false = 编码器存在但实际不可用。
+    /// 与枚举缓存分开，避免把「驱动里没有」和「有但编坏了」混成一件事。
+    /// </summary>
+    private static readonly ConcurrentDictionary<EncoderPreference, bool> s_selfTestCache = new();
+
     private static volatile bool s_hardwareProbeReady;
     private static int s_warmStarted;
 
@@ -47,7 +53,7 @@ public sealed class RecordingService : IAsyncDisposable
     /// 预热硬件探测。**必须在后台线程调用**：单次 MFTEnumEx 实测 100–430 ms，
     /// 放在 UI 线程会直接卡住窗口。
     /// </summary>
-    public static void WarmHardwareProbe()
+    public static void WarmHardwareProbe(int width = 1280, int height = 720, int fps = 30, int bitrateKbps = 8000)
     {
         if (!s_dllAvailable) return;
         if (Interlocked.Exchange(ref s_warmStarted, 1) != 0) return;
@@ -64,6 +70,8 @@ public sealed class RecordingService : IAsyncDisposable
                 var v = RecorderNative.recorder_has_hardware_encoder((uint)enc);
                 if (v >= 0) s_hardwareCache[enc] = v != 0;
             }
+
+            RunSelfTests(width, height, fps, bitrateKbps);
             s_hardwareProbeReady = true;
         }
         catch
@@ -78,6 +86,38 @@ public sealed class RecordingService : IAsyncDisposable
     }
 
     /// <summary>
+    /// 对枚举到的编码器做一次内存试编：合成十几帧走真实编码链路，不采集、不落盘。
+    /// 枚举只能证明「系统里有这个 MFT」，试编才能证明「它当前驱动下编得出合法码流」。
+    /// 自检失败只影响 GPU 选项是否推荐，不会永久禁用软件回退路径。
+    /// </summary>
+    private static void RunSelfTests(int width, int height, int fps, int bitrateKbps)
+    {
+        foreach (var enc in new[]
+                 {
+                     EncoderPreference.GpuAv1, EncoderPreference.GpuHevc, EncoderPreference.GpuH264
+                 })
+        {
+            if (!s_hardwareCache.TryGetValue(enc, out var has) || !has) continue;
+            try
+            {
+                // 0 = 确认硬件；1 = 能编但 MF 回退到软件；负数 = 创建/输出校验失败。
+                var rc = RecorderNative.recorder_self_test_encoder(
+                    (uint)enc, (uint)width, (uint)height, (uint)fps, (uint)bitrateKbps);
+                // H.264 的软件回退仍可作为兜底；HEVC/AV1 选的是「GPU」选项，软件回退视为不可用。
+                s_selfTestCache[enc] = enc == EncoderPreference.GpuH264 ? rc is 0 or 1 : rc == 0;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                // 旧版 DLL 没有自检导出：保留枚举结论，不误判编码器不可用。
+            }
+            catch
+            {
+                // 自检本身异常不能当作「编码器坏了」，否则一次瞬时失败会让整个会话失去硬件选项。
+            }
+        }
+    }
+
+    /// <summary>
     /// 只读缓存，**绝不阻塞**。返回 null 表示还没探测过（宿主没预热），
     /// 或探测当时出错（问不出来）。
     /// UI 构建选项时用这个，避免把 100–430 ms 的枚举压到页面加载上。
@@ -88,7 +128,52 @@ public sealed class RecordingService : IAsyncDisposable
     /// 查询硬件支持一律走这里，三态才够用。
     /// </summary>
     public static bool? TryGetHardwareEncoder(EncoderPreference encoder)
-        => s_hardwareCache.TryGetValue(encoder, out var cached) ? cached : null;
+    {
+        // 自检明确失败时，即使枚举到了也不推荐为「GPU 可用」。
+        if (s_selfTestCache.TryGetValue(encoder, out var verified) && !verified)
+        {
+            return false;
+        }
+        return s_hardwareCache.TryGetValue(encoder, out var cached) ? cached : null;
+    }
+
+    /// <summary>
+    /// 把用户选择解析成真正要交给原生编码器的格式。
+    /// 枚举成功但内存自检失败的 GPU 格式（典型是某些驱动的 HEVC）在这里降级，
+    /// 避免「能建链、不报错、但录出来花屏」的格式被继续使用。
+    /// 探测未完成（null）时不改用户选择，交给原生候选链兜底。
+    /// </summary>
+    public static EncoderPreference ResolveEffectiveEncoder(EncoderPreference selected)
+    {
+        if (selected is EncoderPreference.GpuHevc or EncoderPreference.GpuAv1)
+        {
+            if (TryGetHardwareEncoder(selected) == false)
+            {
+                return TryGetHardwareEncoder(EncoderPreference.GpuH264) == false
+                    ? EncoderPreference.Auto
+                    : EncoderPreference.GpuH264;
+            }
+            return selected;
+        }
+
+        if (selected == EncoderPreference.Auto)
+        {
+            if (TryGetHardwareEncoder(EncoderPreference.GpuAv1) == true)
+            {
+                return EncoderPreference.GpuAv1;
+            }
+            if (TryGetHardwareEncoder(EncoderPreference.GpuHevc) == true)
+            {
+                return EncoderPreference.GpuHevc;
+            }
+            if (TryGetHardwareEncoder(EncoderPreference.GpuH264) == true)
+            {
+                return EncoderPreference.GpuH264;
+            }
+        }
+
+        return selected;
+    }
 
     public bool IsRecording
     {

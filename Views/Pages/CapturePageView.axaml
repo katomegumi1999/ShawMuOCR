@@ -32,14 +32,14 @@
                         <!-- 头部图标与标题 -->
                         <StackPanel Grid.Row="0" Spacing="8">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBlock Text="✂" FontSize="20" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="截屏识别" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Text="✂" FontSize="{DynamicResource UiFontSize20}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="截屏识别" FontSize="{DynamicResource UiFontSize15}" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </StackPanel>
                             <Border Background="{DynamicResource AccentFillColorTertiaryBrush}"
                                     CornerRadius="4" Padding="6,2" HorizontalAlignment="Left"
                                     IsVisible="{Binding HasHotkey}">
                                 <TextBlock Text="{Binding CurrentHotkey, StringFormat='快捷键: {0}'}"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                             </Border>
                         </StackPanel>
@@ -47,7 +47,7 @@
                         <!-- 说明文字 -->
                         <TextBlock Grid.Row="1" Margin="0,12,0,16"
                                    Text="全屏暗化框选任意区域，自动启动本地离线 PaddleOCR 引擎提取图中文本，结果实时呈现并可一键复制。"
-                                   FontSize="12"
+                                   FontSize="{DynamicResource UiFontSize12}"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap"
                                    LineHeight="18" />
@@ -74,14 +74,14 @@
                         <!-- 头部图标与标题 -->
                         <StackPanel Grid.Row="0" Spacing="8">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBlock Text="📋" FontSize="20" VerticalAlignment="Center" />
-                                <TextBlock Text="截图复制" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Text="📋" FontSize="{DynamicResource UiFontSize20}" VerticalAlignment="Center" />
+                                <TextBlock Text="截图复制" FontSize="{DynamicResource UiFontSize15}" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </StackPanel>
                             <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="4" Padding="6,2" HorizontalAlignment="Left"
                                     IsVisible="{Binding HasCaptureImageHotkey}">
                                 <TextBlock Text="{Binding CurrentCaptureImageHotkey, StringFormat='快捷键: {0}'}"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </Border>
                         </StackPanel>
@@ -89,7 +89,7 @@
                         <!-- 说明文字 -->
                         <TextBlock Grid.Row="1" Margin="0,12,0,16"
                                    Text="极速纯净截屏，框选完毕后免去 OCR 运算开销，直接将选区高质量位图写入 Windows 系统剪贴板（DIB），随时粘贴。"
-                                   FontSize="12"
+                                   FontSize="{DynamicResource UiFontSize12}"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap"
                                    LineHeight="18" />
@@ -115,14 +115,14 @@
                         <!-- 头部图标与标题 -->
                         <StackPanel Grid.Row="0" Spacing="8">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBlock Text="🎨" FontSize="20" VerticalAlignment="Center" />
-                                <TextBlock Text="截图标注" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Text="🎨" FontSize="{DynamicResource UiFontSize20}" VerticalAlignment="Center" />
+                                <TextBlock Text="截图标注" FontSize="{DynamicResource UiFontSize15}" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </StackPanel>
                             <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="4" Padding="6,2" HorizontalAlignment="Left"
                                     IsVisible="{Binding HasAnnotateHotkey}">
                                 <TextBlock Text="{Binding CurrentAnnotateHotkey, StringFormat='快捷键: {0}'}"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </Border>
                         </StackPanel>
@@ -130,7 +130,7 @@
                         <!-- 说明文字 -->
                         <TextBlock Grid.Row="1" Margin="0,12,0,16"
                                    Text="框选后打开画图编辑器，支持矩形、直线、箭头、文字标签与色盘无损标注；支持一键生成 📌 独立置顶贴图窗口（可滚轮缩放拖动）。"
-                                   FontSize="12"
+                                   FontSize="{DynamicResource UiFontSize12}"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap"
                                    LineHeight="18" />
@@ -153,16 +153,16 @@
                     CornerRadius="8"
                     Padding="16">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="核心系统特性与状态" FontWeight="SemiBold" FontSize="14" />
+                    <TextBlock Text="核心系统特性与状态" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" />
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
                         <!-- 特性 1 -->
                         <Border Grid.Row="0" Grid.Column="0" Margin="0,0,6,8"
                                 Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                 CornerRadius="6" Padding="12,10">
                             <StackPanel Spacing="4">
-                                <TextBlock Text="🛡️ 无激活全屏遮罩 (WS_EX_NOACTIVATE)" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock Text="🛡️ 无激活全屏遮罩 (WS_EX_NOACTIVATE)" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" />
                                 <TextBlock Text="截屏遮罩在生成和选区期间绝不抢占前台焦点，彻底避免外部应用因失焦导致右键菜单或弹窗意外关闭。"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -173,9 +173,9 @@
                                 Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                 CornerRadius="6" Padding="12,10">
                             <StackPanel Spacing="4">
-                                <TextBlock Text="⌨️ 系统级内核热键" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock Text="⌨️ 系统级内核热键" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" />
                                 <TextBlock Text="采用 Windows 原生内核级热键注册机制，响应灵敏且极低开销，确保全局快捷键准确触发且不与应用层冲突。"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -186,9 +186,9 @@
                                 Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                 CornerRadius="6" Padding="12,10">
                             <StackPanel Spacing="4">
-                                <TextBlock Text="🖥️ 高分屏 DPI 缩放与多显示器支持" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock Text="🖥️ 高分屏 DPI 缩放与多显示器支持" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" />
                                 <TextBlock Text="采用多屏真实虚拟桌面坐标系，完美适配 125%、150% 等高分屏物理像素定位，跨屏框选无缝自适应。"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -199,9 +199,9 @@
                                 Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                 CornerRadius="6" Padding="12,10">
                             <StackPanel Spacing="4">
-                                <TextBlock Text="📌 独立置顶贴图与矢量合成" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock Text="📌 独立置顶贴图与矢量合成" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" />
                                 <TextBlock Text="基于 SkiaSharp 矢量对象模型，标注图元支持撤销重做，导出的贴图窗口支持 25%~400% 滚轮缩放与鼠标拖拽。"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>

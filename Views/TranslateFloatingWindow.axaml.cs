@@ -115,10 +115,12 @@ public partial class TranslateFloatingWindow : Window
         if (_settingsService?.Current == null) return;
 
         var s = _settingsService.Current;
-        // 未自定义时用默认浅灰，而不是清空资源「跟随系统」：
+        // 未自定义时用默认不透明实色，而不是清空资源「跟随系统」：
         // 本窗口 Background 是 Transparent，清空后浮窗会整块透明，文字直接糊在桌面内容上。
+        // 默认值本身要适配系统深浅色，否则深色系统下浮窗仍是浅色块。
+        bool isDarkTheme = Application.Current?.ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
         string? bgHex = string.IsNullOrWhiteSpace(s.ThemeFloatingWindowBackgroundColorHex)
-            ? ThemeDefaults.FloatingWindowBackgroundHex
+            ? ThemeDefaults.GetDefaultFloatingWindowBackgroundHex(isDarkTheme)
             : s.ThemeFloatingWindowBackgroundColorHex;
         string? textHex = s.ThemeFloatingWindowTextColorHex;
 
@@ -179,7 +181,8 @@ public partial class TranslateFloatingWindow : Window
         {
             // 走到这里说明自定义色值非法（多为手改 settings.json 写坏）。
             // 背景必须回落默认浅灰而不是清空 —— 窗口本身 Background="Transparent"，清空即整块浮窗透明。
-            if (ColorPaletteHelper.TryParseColor(ThemeDefaults.FloatingWindowBackgroundHex, out var fallbackBg))
+            if (ColorPaletteHelper.TryParseColor(
+                    ThemeDefaults.GetDefaultFloatingWindowBackgroundHex(ThemeService.IsDarkThemeVariant), out var fallbackBg))
             {
                 Resources["FloatingWindowBackground"] = new SolidColorBrush(fallbackBg);
                 Resources["FloatingWindowCardBg"] = new SolidColorBrush(fallbackBg);

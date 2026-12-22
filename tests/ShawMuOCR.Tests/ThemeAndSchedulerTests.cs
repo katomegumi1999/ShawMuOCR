@@ -53,6 +53,7 @@ public class ThemeAndSchedulerTests
             ThemeBackgroundBlurRadius = 15.5,
             ThemeComponentOpacity = 0.72,
             ThemeButtonOpacity = 0.65,
+            ThemeFontScale = 1.15,
             ThemeEnableAcrylic = true,
             ThemeBackgroundColorHex = "#E2E8F0",
             ThemeCardColorHex = "#FFFFFF",
@@ -70,6 +71,7 @@ public class ThemeAndSchedulerTests
         Assert.Equal(15.5, clone.ThemeBackgroundBlurRadius);
         Assert.Equal(0.72, clone.ThemeComponentOpacity);
         Assert.Equal(0.65, clone.ThemeButtonOpacity);
+        Assert.Equal(1.15, clone.ThemeFontScale);
         Assert.True(clone.ThemeEnableAcrylic);
         Assert.Equal("#E2E8F0", clone.ThemeBackgroundColorHex);
         Assert.Equal("#FFFFFF", clone.ThemeCardColorHex);
@@ -87,6 +89,7 @@ public class ThemeAndSchedulerTests
         fakeSettings.Current.ThemeBackgroundBlurRadius = 12;
         fakeSettings.Current.ThemeComponentOpacity = 0.85;
         fakeSettings.Current.ThemeButtonOpacity = 0.75;
+        fakeSettings.Current.ThemeFontScale = 1.1;
         fakeSettings.Current.ThemeBackgroundColorHex = "#1E293B";
         fakeSettings.Current.ThemeCardColorHex = "#F1F5F9";
         fakeSettings.Current.ThemeTextColorHex = "#0284C7";
@@ -98,6 +101,7 @@ public class ThemeAndSchedulerTests
         Assert.Equal(12, themeService.BlurRadius);
         Assert.Equal(0.85, themeService.ComponentOpacity);
         Assert.Equal(0.75, themeService.ButtonOpacity);
+        Assert.Equal(1.1, themeService.FontScale);
         Assert.Equal("#1E293B", themeService.BackgroundColorHex);
         Assert.Equal("#F1F5F9", themeService.CardColorHex);
         Assert.Equal("#0284C7", themeService.TextColorHex);
@@ -116,6 +120,7 @@ public class ThemeAndSchedulerTests
         themeService.SetBlurRadius(20);
         themeService.SetComponentOpacity(0.65);
         themeService.SetButtonOpacity(0.55);
+        themeService.SetFontScale(1.2);
         themeService.SetBackgroundColor("#F8FAFC");
         themeService.SetCardColor("#E2E8F0");
         themeService.SetTextColor("#1E293B");
@@ -125,6 +130,7 @@ public class ThemeAndSchedulerTests
         Assert.Equal(20, fakeSettings.Current.ThemeBackgroundBlurRadius);
         Assert.Equal(0.65, fakeSettings.Current.ThemeComponentOpacity);
         Assert.Equal(0.55, fakeSettings.Current.ThemeButtonOpacity);
+        Assert.Equal(1.2, fakeSettings.Current.ThemeFontScale);
         Assert.Equal("#F8FAFC", fakeSettings.Current.ThemeBackgroundColorHex);
         Assert.Equal("#E2E8F0", fakeSettings.Current.ThemeCardColorHex);
         Assert.Equal("#18181B", fakeSettings.Current.ThemeFloatingWindowBackgroundColorHex);
@@ -153,12 +159,27 @@ public class ThemeAndSchedulerTests
     }
 
     [Fact]
+    public void ThemeService_SetFontScale_ClampsToSupportedRange()
+    {
+        var fakeSettings = new FakeSettingsService();
+        var themeService = new ThemeService(fakeSettings);
+
+        themeService.SetFontScale(0.5);
+        Assert.Equal(0.85, themeService.FontScale);
+
+        themeService.SetFontScale(2.0);
+        Assert.Equal(1.4, themeService.FontScale);
+        Assert.Equal(1.4, fakeSettings.Current.ThemeFontScale);
+    }
+
+    [Fact]
     public void ThemeService_ResetToDefaults_RestoresStandardValues()
     {
         var fakeSettings = new FakeSettingsService();
         fakeSettings.Current.ThemeBackgroundBlurRadius = 25;
         fakeSettings.Current.ThemeComponentOpacity = 0.50;
         fakeSettings.Current.ThemeButtonOpacity = 0.40;
+        fakeSettings.Current.ThemeFontScale = 1.3;
         fakeSettings.Current.ThemeBackgroundColorHex = "#1E293B";
         fakeSettings.Current.ThemeCardColorHex = "#334155";
         fakeSettings.Current.ThemeTextColorHex = "#FF0000";
@@ -169,12 +190,14 @@ public class ThemeAndSchedulerTests
         Assert.Equal(0.0, themeService.BlurRadius);
         Assert.Equal(0.12, themeService.ComponentOpacity);
         Assert.Equal(0.12, themeService.ButtonOpacity);
+        Assert.Equal(1.0, themeService.FontScale);
         Assert.Null(themeService.BackgroundColorHex);
         Assert.Null(themeService.CardColorHex);
         Assert.Null(themeService.TextColorHex);
         Assert.Equal(0.0, fakeSettings.Current.ThemeBackgroundBlurRadius);
         Assert.Equal(0.12, fakeSettings.Current.ThemeComponentOpacity);
         Assert.Equal(0.12, fakeSettings.Current.ThemeButtonOpacity);
+        Assert.Equal(1.0, fakeSettings.Current.ThemeFontScale);
         Assert.Null(fakeSettings.Current.ThemeBackgroundColorHex);
         Assert.Null(fakeSettings.Current.ThemeCardColorHex);
         Assert.Null(fakeSettings.Current.ThemeTextColorHex);

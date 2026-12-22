@@ -79,12 +79,12 @@
                                                 <!-- 标题与说明 -->
                                                 <StackPanel Spacing="3">
                                                     <DockPanel LastChildFill="True">
-                                                        <TextBlock DockPanel.Dock="Left" Text="⚡ 常用语规则模板管理" FontWeight="SemiBold" FontSize="13" />
+                                                        <TextBlock DockPanel.Dock="Left" Text="⚡ 常用语规则模板管理" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" />
                                                         <TextBlock DockPanel.Dock="Right" Text="{Binding SavedRuleTemplates.Count, StringFormat='共 {0} 个模板'}"
-                                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                                                   FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                                     </DockPanel>
                                                     <TextBlock Text="预设的时段规则模板，添加常用语时可直接一键复用："
-                                                               FontSize="11"
+                                                               FontSize="{DynamicResource UiFontSize11}"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                TextWrapping="Wrap" />
                                                 </StackPanel>
@@ -96,16 +96,16 @@
                                                         CornerRadius="6"
                                                         Padding="8">
                                                     <StackPanel Spacing="6">
-                                                        <TextBlock Text="📋 已保存模板列表" FontWeight="SemiBold" FontSize="11.5" />
+                                                        <TextBlock Text="📋 已保存模板列表" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
 
                                                         <!-- 暂无模板提示 -->
                                                         <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                                                 CornerRadius="4" Padding="12,14"
                                                                 IsVisible="{Binding !HasRuleTemplates}">
                                                             <StackPanel HorizontalAlignment="Center" Spacing="4">
-                                                                <TextBlock Text="暂无规则模板" HorizontalAlignment="Center" FontSize="11.5"
+                                                                <TextBlock Text="暂无规则模板" HorizontalAlignment="Center" FontSize="{DynamicResource UiFontSize11_5}"
                                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                                                <TextBlock Text="可在下方直接新建模板或在常用语编辑中保存" HorizontalAlignment="Center" FontSize="10.5"
+                                                                <TextBlock Text="可在下方直接新建模板或在常用语编辑中保存" HorizontalAlignment="Center" FontSize="{DynamicResource UiFontSize10_5}"
                                                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                                             </StackPanel>
                                                         </Border>
@@ -122,28 +122,28 @@
                                                                             CornerRadius="5">
                                                                         <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                                                                             <StackPanel Grid.Column="0" Spacing="2">
-                                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" />
-                                                                                <TextBlock Text="{Binding SummaryText}" FontSize="10.5"
+                                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" />
+                                                                                <TextBlock Text="{Binding SummaryText}" FontSize="{DynamicResource UiFontSize10_5}"
                                                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                                                             </StackPanel>
                                                                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                                                <Button Classes="subtle" Padding="6,3" FontSize="11"
+                                                                                <Button Classes="subtle" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                                         Command="{Binding #Root.((vm:ClipboardViewModel)DataContext).ApplyRuleTemplateCommand}"
                                                                                         CommandParameter="{Binding}"
                                                                                         ToolTip.Tip="套用到当前规则编辑器">
-                                                                                    <TextBlock Text="⚡ 套用" FontSize="11" />
+                                                                                    <TextBlock Text="⚡ 套用" FontSize="{DynamicResource UiFontSize11}" />
                                                                                 </Button>
-                                                                                <Button Classes="subtle" Padding="6,3" FontSize="11"
+                                                                                <Button Classes="subtle" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                                         Command="{Binding #Root.((vm:ClipboardViewModel)DataContext).EditRuleTemplateCommand}"
                                                                                         CommandParameter="{Binding}"
                                                                                         ToolTip.Tip="编辑此模板（载入下方表单，保存后覆盖原模板）">
-                                                                                    <TextBlock Text="✏️ 编辑" FontSize="11" />
+                                                                                    <TextBlock Text="✏️ 编辑" FontSize="{DynamicResource UiFontSize11}" />
                                                                                 </Button>
-                                                                                <Button Classes="subtle" Padding="6,3" FontSize="11"
+                                                                                <Button Classes="subtle" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                                         Command="{Binding #Root.((vm:ClipboardViewModel)DataContext).DeleteRuleTemplateCommand}"
                                                                                         CommandParameter="{Binding}"
                                                                                         ToolTip.Tip="删除此模板">
-                                                                                    <TextBlock Text="🗑" FontSize="11" Foreground="#EF4444" />
+                                                                                    <TextBlock Text="🗑" FontSize="{DynamicResource UiFontSize11}" Foreground="#EF4444" />
                                                                                 </Button>
                                                                             </StackPanel>
                                                                         </Grid>
@@ -162,8 +162,8 @@
                                                             Padding="8">
                                                         <StackPanel Spacing="8">
                                                             <Grid ColumnDefinitions="*,Auto">
-                                                                <TextBlock Grid.Column="0" Text="{Binding TemplateFormTitle}" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
-                                                                <Button Grid.Column="1" Classes="subtle" Padding="6,2" FontSize="10.5"
+                                                                <TextBlock Grid.Column="0" Text="{Binding TemplateFormTitle}" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" VerticalAlignment="Center" />
+                                                                <Button Grid.Column="1" Classes="subtle" Padding="6,2" FontSize="{DynamicResource UiFontSize10_5}"
                                                                         Command="{Binding CancelEditRuleTemplateCommand}"
                                                                         IsVisible="{Binding IsEditingRuleTemplate}"
                                                                         Content="取消编辑" />
@@ -171,44 +171,44 @@
                                                             <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                                                     CornerRadius="4" Padding="6,3"
                                                                     IsVisible="{Binding IsEditingRuleTemplate}">
-                                                                <TextBlock Text="正在编辑已有模板，保存后将覆盖原模板" FontSize="10.5"
+                                                                <TextBlock Text="正在编辑已有模板，保存后将覆盖原模板" FontSize="{DynamicResource UiFontSize10_5}"
                                                                            TextWrapping="Wrap"
                                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                                             </Border>
 
                                                             <!-- 模板名称 -->
                                                             <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
-                                                                <TextBlock Grid.Column="0" Text="模板名称:" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                <TextBlock Grid.Column="0" Text="模板名称:" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                                                 <TextBox Text="{Binding ManagerTemplateName}"
                                                                          PlaceholderText="如：工作日客服后缀、晚间值班..."
-                                                                         Height="28" FontSize="11" />
+                                                                         Height="28" FontSize="{DynamicResource UiFontSize11}" />
                                                             </Grid>
 
                                                             <!-- 生效时段与预设 -->
                                                             <StackPanel Spacing="4">
                                                                 <Grid ColumnDefinitions="Auto,*,Auto,*" VerticalAlignment="Center">
-                                                                    <TextBlock Grid.Column="0" Text="生效时段:" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                                    <TextBox Grid.Column="1" Text="{Binding ManagerTemplateStartTime}" Height="28" FontSize="11" PlaceholderText="08:00" />
+                                                                    <TextBlock Grid.Column="0" Text="生效时段:" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                    <TextBox Grid.Column="1" Text="{Binding ManagerTemplateStartTime}" Height="28" FontSize="{DynamicResource UiFontSize11}" PlaceholderText="08:00" />
                                                                     <TextBlock Grid.Column="2" Text="~" Margin="6,0" VerticalAlignment="Center" />
-                                                                    <TextBox Grid.Column="3" Text="{Binding ManagerTemplateEndTime}" Height="28" FontSize="11" PlaceholderText="18:00" />
+                                                                    <TextBox Grid.Column="3" Text="{Binding ManagerTemplateEndTime}" Height="28" FontSize="{DynamicResource UiFontSize11}" PlaceholderText="18:00" />
                                                                 </Grid>
                                                                 <WrapPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                                    <Button Margin="0,1,3,1" Padding="5,2" FontSize="10" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="work" Content="工作时段 (09-18)" />
-                                                                    <Button Margin="0,1,3,1" Padding="5,2" FontSize="10" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="morning" Content="上午 (10-12)" />
-                                                                    <Button Margin="0,1,3,1" Padding="5,2" FontSize="10" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="afternoon" Content="下午 (14-18)" />
-                                                                    <Button Margin="0,1,3,1" Padding="5,2" FontSize="10" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="evening" Content="晚上 (18-22)" />
-                                                                    <Button Margin="0,1,0,1" Padding="5,2" FontSize="10" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="all_day" Content="全天" />
+                                                                    <Button Margin="0,1,3,1" Padding="5,2" FontSize="{DynamicResource UiFontSize10}" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="work" Content="工作时段 (09-18)" />
+                                                                    <Button Margin="0,1,3,1" Padding="5,2" FontSize="{DynamicResource UiFontSize10}" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="morning" Content="上午 (10-12)" />
+                                                                    <Button Margin="0,1,3,1" Padding="5,2" FontSize="{DynamicResource UiFontSize10}" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="afternoon" Content="下午 (14-18)" />
+                                                                    <Button Margin="0,1,3,1" Padding="5,2" FontSize="{DynamicResource UiFontSize10}" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="evening" Content="晚上 (18-22)" />
+                                                                    <Button Margin="0,1,0,1" Padding="5,2" FontSize="{DynamicResource UiFontSize10}" Command="{Binding SetManagerPresetTimeCommand}" CommandParameter="all_day" Content="全天" />
                                                                 </WrapPanel>
                                                             </StackPanel>
 
                                                             <!-- 追加位置 -->
                                                             <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
-                                                                <TextBlock Grid.Column="0" Text="追加位置:" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                <TextBlock Grid.Column="0" Text="追加位置:" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                                                                    <Button Padding="8,3" FontSize="11"
+                                                                    <Button Padding="8,3" FontSize="{DynamicResource UiFontSize11}"
                                                                             Command="{Binding SetManagerPresetPositionCommand}" CommandParameter="start"
                                                                             Content="⏪ 文本开头" />
-                                                                    <Button Padding="8,3" FontSize="11"
+                                                                    <Button Padding="8,3" FontSize="{DynamicResource UiFontSize11}"
                                                                             Command="{Binding SetManagerPresetPositionCommand}" CommandParameter="end"
                                                                             Content="⏩ 文本末尾" />
                                                                 </StackPanel>
@@ -216,17 +216,17 @@
 
                                                             <!-- 追加内容 -->
                                                             <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
-                                                                <TextBlock Grid.Column="0" Text="追加内容:" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                                <TextBlock Grid.Column="0" Text="追加内容:" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                                                 <TextBox Grid.Column="1" Text="{Binding ManagerTemplateAppendText}"
                                                                          PlaceholderText="时段命中的追加文字 (如【客服已受理】)..."
-                                                                         Height="28" FontSize="11" />
+                                                                         Height="28" FontSize="{DynamicResource UiFontSize11}" />
                                                             </Grid>
 
                                                             <!-- 保存按钮 -->
                                                             <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                                                     Padding="6,4"
                                                                     Command="{Binding AddTemplateFromManagerCommand}">
-                                                                <TextBlock Text="{Binding TemplateSaveButtonText}" FontWeight="SemiBold" FontSize="11.5" />
+                                                                <TextBlock Text="{Binding TemplateSaveButtonText}" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
                                                             </Button>
                                                         </StackPanel>
                                                     </Border>
@@ -236,8 +236,8 @@
                                 </Flyout>
                             </Button.Flyout>
                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <TextBlock Text="⚡" FontSize="12" VerticalAlignment="Center" />
-                                <TextBlock Text="常用语规则" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="⚡" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                                <TextBlock Text="常用语规则" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
 
@@ -252,12 +252,12 @@
                                                 <!-- 标题与说明 -->
                                                 <StackPanel Spacing="3">
                                                     <DockPanel LastChildFill="True">
-                                                        <TextBlock DockPanel.Dock="Left" Text="🧹 剪贴板历史清理" FontWeight="SemiBold" FontSize="13" />
+                                                        <TextBlock DockPanel.Dock="Left" Text="🧹 剪贴板历史清理" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" />
                                                         <TextBlock DockPanel.Dock="Right" Text="{Binding TotalHistoryCount, StringFormat='共 {0} 条记录'}"
-                                                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                                                   FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                                     </DockPanel>
                                                     <TextBlock Text="可根据快捷预设或自定义起止时间，精准批量清理剪贴板历史："
-                                                               FontSize="11"
+                                                               FontSize="{DynamicResource UiFontSize11}"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                TextWrapping="Wrap" />
                                                 </StackPanel>
@@ -269,24 +269,24 @@
                                                         CornerRadius="6"
                                                         Padding="8">
                                                     <StackPanel Spacing="6">
-                                                        <TextBlock Text="⚡ 快捷时段预设" FontWeight="SemiBold" FontSize="11.5" />
+                                                        <TextBlock Text="⚡ 快捷时段预设" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
                                                         <WrapPanel Orientation="Horizontal">
-                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="11"
+                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                     Command="{Binding SetCleanupPresetCommand}" CommandParameter="1h"
                                                                     Content="近 1 小时前" ToolTip.Tip="清理 1 小时之前的所有历史" />
-                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="11"
+                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                     Command="{Binding SetCleanupPresetCommand}" CommandParameter="24h"
                                                                     Content="24 小时前" ToolTip.Tip="清理 24 小时之前的所有历史" />
-                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="11"
+                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                     Command="{Binding SetCleanupPresetCommand}" CommandParameter="3d"
                                                                     Content="3 天前" ToolTip.Tip="清理 3 天之前的所有历史" />
-                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="11"
+                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                     Command="{Binding SetCleanupPresetCommand}" CommandParameter="7d"
                                                                     Content="7 天前" ToolTip.Tip="清理 7 天之前的所有历史" />
-                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="11"
+                                                            <Button Margin="0,2,4,2" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                     Command="{Binding SetCleanupPresetCommand}" CommandParameter="30d"
                                                                     Content="30 天前" ToolTip.Tip="清理 30 天之前的所有历史" />
-                                                            <Button Margin="0,2,0,2" Padding="6,3" FontSize="11"
+                                                            <Button Margin="0,2,0,2" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                     Command="{Binding SetCleanupPresetCommand}" CommandParameter="today"
                                                                     Content="今天之前" ToolTip.Tip="清理今天 00:00 之前的所有历史" />
                                                         </WrapPanel>
@@ -300,36 +300,36 @@
                                                         CornerRadius="6"
                                                         Padding="8">
                                                     <StackPanel Spacing="8">
-                                                        <TextBlock Text="📅 自定义起止时间区间" FontWeight="SemiBold" FontSize="11.5" />
+                                                        <TextBlock Text="📅 自定义起止时间区间" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
 
                                                         <!-- 起始时间 -->
                                                         <Grid ColumnDefinitions="60,*" VerticalAlignment="Center">
-                                                            <TextBlock Grid.Column="0" Text="起始时间:" FontSize="11" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="0" Text="起始时间:" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
                                                             <TextBox Grid.Column="1" Text="{Binding CleanupStartTimeText, Mode=TwoWay}"
-                                                                     Height="28" FontSize="11"
+                                                                     Height="28" FontSize="{DynamicResource UiFontSize11}"
                                                                      PlaceholderText="留空表示不限 (如 2026-10-01 00:00:00)" />
                                                         </Grid>
 
                                                         <!-- 结束时间 -->
                                                         <Grid ColumnDefinitions="60,*" VerticalAlignment="Center">
-                                                            <TextBlock Grid.Column="0" Text="结束时间:" FontSize="11" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="0" Text="结束时间:" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
                                                             <TextBox Grid.Column="1" Text="{Binding CleanupEndTimeText, Mode=TwoWay}"
-                                                                     Height="28" FontSize="11"
+                                                                     Height="28" FontSize="{DynamicResource UiFontSize11}"
                                                                      PlaceholderText="留空表示至现在 (如 2026-10-20 12:00:00)" />
                                                         </Grid>
 
                                                         <!-- 快捷区间填充按钮 -->
                                                         <WrapPanel Orientation="Horizontal">
-                                                            <Button Margin="0,1,4,1" Padding="5,2" FontSize="10.5"
+                                                            <Button Margin="0,1,4,1" Padding="5,2" FontSize="{DynamicResource UiFontSize10_5}"
                                                                     Command="{Binding SetCleanupRangeShortcutCommand}" CommandParameter="today_only"
                                                                     Content="仅今日记录" />
-                                                            <Button Margin="0,1,4,1" Padding="5,2" FontSize="10.5"
+                                                            <Button Margin="0,1,4,1" Padding="5,2" FontSize="{DynamicResource UiFontSize10_5}"
                                                                     Command="{Binding SetCleanupRangeShortcutCommand}" CommandParameter="yesterday_only"
                                                                     Content="仅昨日记录" />
-                                                            <Button Margin="0,1,4,1" Padding="5,2" FontSize="10.5"
+                                                            <Button Margin="0,1,4,1" Padding="5,2" FontSize="{DynamicResource UiFontSize10_5}"
                                                                     Command="{Binding SetCleanupRangeShortcutCommand}" CommandParameter="this_week"
                                                                     Content="本周内记录" />
-                                                            <Button Margin="0,1,0,1" Padding="5,2" FontSize="10.5"
+                                                            <Button Margin="0,1,0,1" Padding="5,2" FontSize="{DynamicResource UiFontSize10_5}"
                                                                     Command="{Binding ClearCleanupInputsCommand}"
                                                                     Content="清空条件" />
                                                         </WrapPanel>
@@ -343,7 +343,7 @@
                                                     <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                                                         <TextBlock Grid.Column="0"
                                                                    Text="{Binding CleanupStatusPrompt}"
-                                                                   FontSize="11"
+                                                                   FontSize="{DynamicResource UiFontSize11}"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    TextWrapping="Wrap"
                                                                    VerticalAlignment="Center"
@@ -356,8 +356,8 @@
                                                                 CornerRadius="5"
                                                                 Command="{Binding ExecuteCleanupByRangeCommand}">
                                                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                                                <TextBlock Text="🗑" FontSize="11" />
-                                                                <TextBlock Text="确认清理" FontWeight="SemiBold" FontSize="11.5" />
+                                                                <TextBlock Text="🗑" FontSize="{DynamicResource UiFontSize11}" />
+                                                                <TextBlock Text="确认清理" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
                                                             </StackPanel>
                                                         </Button>
                                                     </Grid>
@@ -368,8 +368,8 @@
                                 </Flyout>
                             </Button.Flyout>
                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <TextBlock Text="🧹" FontSize="12" VerticalAlignment="Center" />
-                                <TextBlock Text="历史清理" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="🧹" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                                <TextBlock Text="历史清理" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
 
@@ -379,9 +379,9 @@
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedRight">
                                     <StackPanel Spacing="10" Width="230" Margin="4">
-                                        <TextBlock Text="🎨 快捷面板底色" FontWeight="SemiBold" FontSize="13" />
+                                        <TextBlock Text="🎨 快捷面板底色" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" />
                                         <TextBlock Text="设置 Alt+Q 呼出的悬浮快捷面板背景色："
-                                                   FontSize="11"
+                                                   FontSize="{DynamicResource UiFontSize11}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    TextWrapping="Wrap" />
 
@@ -408,7 +408,7 @@
                                         <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                                             <TextBox Text="{Binding PanelBackgroundColor, Mode=TwoWay}"
                                                      PlaceholderText="#F4F4F6"
-                                                     FontSize="12"
+                                                     FontSize="{DynamicResource UiFontSize12}"
                                                      Padding="6,4" />
                                             <Button Grid.Column="1" Content="应用" Margin="6,0,0,0" Padding="10,4"
                                                     Command="{Binding ApplyPanelBackgroundCommand}" />
@@ -421,7 +421,7 @@
                                         Background="{Binding CurrentPanelBackgroundBrush}"
                                         BorderBrush="#808080" BorderThickness="1"
                                         VerticalAlignment="Center" />
-                                <TextBlock Text="面板底色" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="面板底色" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
 
@@ -436,13 +436,13 @@
                                                 <!-- 标题与说明 -->
                                                 <StackPanel Spacing="3">
                                                     <DockPanel LastChildFill="True">
-                                                        <TextBlock DockPanel.Dock="Left" Text="🔐 独立加密备份与还原" FontWeight="SemiBold" FontSize="13" />
+                                                        <TextBlock DockPanel.Dock="Left" Text="🔐 独立加密备份与还原" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" />
                                                         <TextBlock DockPanel.Dock="Right" Text=".mubc"
-                                                                   FontSize="11" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                   FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                                    FontWeight="Bold" VerticalAlignment="Center" />
                                                     </DockPanel>
                                                     <TextBlock Text="采用 XChaCha20-Poly1305 + PBKDF2 高强度单文件加密，全量归档历史记录、常用语与规则："
-                                                               FontSize="11"
+                                                               FontSize="{DynamicResource UiFontSize11}"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                TextWrapping="Wrap" />
                                                 </StackPanel>
@@ -454,24 +454,24 @@
                                                         CornerRadius="6"
                                                         Padding="10">
                                                     <StackPanel Spacing="8">
-                                                        <TextBlock Text="📦 导出加密备份文件" FontWeight="SemiBold" FontSize="11.5" />
+                                                        <TextBlock Text="📦 导出加密备份文件" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
                                                         
                                                         <Grid ColumnDefinitions="65,*" VerticalAlignment="Center">
-                                                            <TextBlock Grid.Column="0" Text="备份密码:" FontSize="11" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="0" Text="备份密码:" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
                                                             <TextBox Grid.Column="1" Text="{Binding BackupExportPassword, Mode=TwoWay}"
-                                                                     PasswordChar="●" Height="28" FontSize="11"
+                                                                     PasswordChar="●" Height="28" FontSize="{DynamicResource UiFontSize11}"
                                                                      PlaceholderText="设置本次备份的专属保护口令" />
                                                         </Grid>
 
                                                         <Grid ColumnDefinitions="65,*" VerticalAlignment="Center">
-                                                            <TextBlock Grid.Column="0" Text="确认密码:" FontSize="11" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="0" Text="确认密码:" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
                                                             <TextBox Grid.Column="1" Text="{Binding BackupExportPasswordConfirm, Mode=TwoWay}"
-                                                                     PasswordChar="●" Height="28" FontSize="11"
+                                                                     PasswordChar="●" Height="28" FontSize="{DynamicResource UiFontSize11}"
                                                                      PlaceholderText="再次输入确认密码" />
                                                         </Grid>
 
                                                         <TextBlock Text="{Binding BackupExportStatus}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="{DynamicResource UiFontSize10_5}"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    TextWrapping="Wrap"
                                                                    IsVisible="{Binding BackupExportStatus.Length}" />
@@ -480,8 +480,8 @@
                                                                 Padding="8,5" Command="{Binding ExportBackupCommand}"
                                                                 IsEnabled="{Binding !IsExportingBackup}">
                                                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                <TextBlock Text="🚀" FontSize="11" />
-                                                                <TextBlock Text="选择保存路径并导出备份" FontWeight="SemiBold" FontSize="11" />
+                                                                <TextBlock Text="🚀" FontSize="{DynamicResource UiFontSize11}" />
+                                                                <TextBlock Text="选择保存路径并导出备份" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11}" />
                                                             </StackPanel>
                                                         </Button>
                                                     </StackPanel>
@@ -494,23 +494,23 @@
                                                         CornerRadius="6"
                                                         Padding="10">
                                                     <StackPanel Spacing="8">
-                                                        <TextBlock Text="📥 导入并恢复数据" FontWeight="SemiBold" FontSize="11.5" />
+                                                        <TextBlock Text="📥 导入并恢复数据" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
 
                                                         <!-- 选文件行 -->
                                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                                             <TextBox Grid.Column="0" Text="{Binding BackupImportFilePath, Mode=TwoWay}"
-                                                                     Height="28" FontSize="11"
+                                                                     Height="28" FontSize="{DynamicResource UiFontSize11}"
                                                                      PlaceholderText="请选择要恢复的 .mubc 文件" />
                                                             <Button Grid.Column="1" Padding="8,4" Command="{Binding PickBackupImportFileCommand}">
-                                                                <TextBlock Text="浏览..." FontSize="11" />
+                                                                <TextBlock Text="浏览..." FontSize="{DynamicResource UiFontSize11}" />
                                                             </Button>
                                                         </Grid>
 
                                                         <!-- 解密密码 -->
                                                         <Grid ColumnDefinitions="65,*" VerticalAlignment="Center">
-                                                            <TextBlock Grid.Column="0" Text="解密密码:" FontSize="11" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="0" Text="解密密码:" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
                                                             <TextBox Grid.Column="1" Text="{Binding BackupImportPassword, Mode=TwoWay}"
-                                                                     PasswordChar="●" Height="28" FontSize="11"
+                                                                     PasswordChar="●" Height="28" FontSize="{DynamicResource UiFontSize11}"
                                                                      PlaceholderText="输入此备份文件的解密密码" />
                                                         </Grid>
 
@@ -518,14 +518,14 @@
                                                         <StackPanel Spacing="4">
                                                             <CheckBox IsChecked="{Binding BackupImportReplaceAll, Mode=TwoWay}"
                                                                       Content="完全覆盖模式 (清空当前库全部数据后还原)"
-                                                                      FontSize="11" />
+                                                                      FontSize="{DynamicResource UiFontSize11}" />
                                                             <TextBlock Text="* 未勾选时默认执行增量合并去重：平滑合并到已有记录，无损迁移。"
-                                                                       FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                       FontSize="{DynamicResource UiFontSize10}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                                        TextWrapping="Wrap" Margin="20,0,0,0" />
                                                         </StackPanel>
 
                                                         <TextBlock Text="{Binding BackupImportStatus}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="{DynamicResource UiFontSize10_5}"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    TextWrapping="Wrap"
                                                                    IsVisible="{Binding BackupImportStatus.Length}" />
@@ -534,8 +534,8 @@
                                                                 Padding="8,5" Command="{Binding ImportBackupCommand}"
                                                                 IsEnabled="{Binding !IsImportingBackup}">
                                                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                <TextBlock Text="⚡" FontSize="11" />
-                                                                <TextBlock Text="验证密码并开始导入" FontWeight="SemiBold" FontSize="11" />
+                                                                <TextBlock Text="⚡" FontSize="{DynamicResource UiFontSize11}" />
+                                                                <TextBlock Text="验证密码并开始导入" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11}" />
                                                             </StackPanel>
                                                         </Button>
                                                     </StackPanel>
@@ -548,15 +548,15 @@
                                                         CornerRadius="6"
                                                         Padding="10">
                                                     <StackPanel Spacing="6">
-                                                        <TextBlock Text="🕒 后台自动滚动快照" FontWeight="SemiBold" FontSize="11.5" />
+                                                        <TextBlock Text="🕒 后台自动滚动快照" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
                                                         <TextBlock Text="系统已在后台定期静默备份加密数据库。可在「系统设置 → 小沐剪贴板」中调整备份频率与自动清理保留策略。"
-                                                                   FontSize="10.5"
+                                                                   FontSize="{DynamicResource UiFontSize10_5}"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    TextWrapping="Wrap" />
                                                         <Button HorizontalAlignment="Left" Padding="8,4" Command="{Binding OpenAutoBackupFolderCommand}">
                                                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                                                <TextBlock Text="📁" FontSize="11" />
-                                                                <TextBlock Text="打开自动备份目录 (auto-backup)" FontSize="11" />
+                                                                <TextBlock Text="📁" FontSize="{DynamicResource UiFontSize11}" />
+                                                                <TextBlock Text="打开自动备份目录 (auto-backup)" FontSize="{DynamicResource UiFontSize11}" />
                                                             </StackPanel>
                                                         </Button>
                                                     </StackPanel>
@@ -567,21 +567,21 @@
                                 </Flyout>
                             </Button.Flyout>
                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                <TextBlock Text="📦" FontSize="12" VerticalAlignment="Center" />
-                                <TextBlock Text="备份/还原" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="📦" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                                <TextBlock Text="备份/还原" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
 
                         <Button Command="{Binding RefreshCommand}"
                                 Padding="8,5"
                                 ToolTip.Tip="从 Rust 内存池热缓存刷新">
-                            <TextBlock Text="🔄 刷新" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="🔄 刷新" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                         </Button>
 
                         <Button Command="{Binding ClearAllCommand}"
                                 Padding="8,5"
                                 ToolTip.Tip="清空所有记录">
-                            <TextBlock Text="🗑 清空" FontSize="12" Foreground="#EF4444" VerticalAlignment="Center" />
+                            <TextBlock Text="🗑 清空" FontSize="{DynamicResource UiFontSize12}" Foreground="#EF4444" VerticalAlignment="Center" />
                         </Button>
                         </StackPanel>
                     </Grid>
@@ -608,9 +608,9 @@
                                             CornerRadius="6"
                                             Command="{Binding SelectHistoryTabCommand}">
                                         <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                            <TextBlock Text="📋 剪贴历史" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Text="📋 剪贴历史" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                                             <Border Background="#20888888" CornerRadius="8" Padding="5,1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding TotalHistoryCount}" FontSize="10" FontWeight="Bold" />
+                                                <TextBlock Text="{Binding TotalHistoryCount}" FontSize="{DynamicResource UiFontSize10}" FontWeight="Bold" />
                                             </Border>
                                         </StackPanel>
                                     </Button>
@@ -623,9 +623,9 @@
                                             CornerRadius="6"
                                             Command="{Binding SelectPhrasesTabCommand}">
                                         <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                            <TextBlock Text="💬 常用语" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Text="💬 常用语" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                                             <Border Background="#20888888" CornerRadius="8" Padding="5,1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding PhrasesCount}" FontSize="10" FontWeight="Bold" />
+                                                <TextBlock Text="{Binding PhrasesCount}" FontSize="{DynamicResource UiFontSize10}" FontWeight="Bold" />
                                             </Border>
                                         </StackPanel>
                                     </Button>
@@ -665,12 +665,12 @@
                                                       Cursor="Hand">
                                                     <StackPanel VerticalAlignment="Center" Margin="2,0,4,0">
                                                         <TextBlock Text="{Binding Preview}"
-                                                                   FontSize="13.5"
+                                                                   FontSize="{DynamicResource UiFontSize13_5}"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    MaxLines="2" />
                                                         <!-- 时间与字符统计小字 -->
                                                         <TextBlock Text="{Binding TimeAndCharCount}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="{DynamicResource UiFontSize10_5}"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    Opacity="0.6"
                                                                    Margin="0,3,0,0" />
@@ -690,7 +690,7 @@
                                                         <TextBlock Text="{Binding FavoriteIcon}"
                                                                    Foreground="{Binding FavoriteColor}"
                                                                    Opacity="{Binding FavoriteOpacity}"
-                                                                   FontSize="14" />
+                                                                   FontSize="{DynamicResource UiFontSize14}" />
                                                     </Button>
 
                                                     <!-- 复制按钮 -->
@@ -699,8 +699,8 @@
                                                             CommandParameter="{Binding}"
                                                             ToolTip.Tip="复制到剪贴板">
                                                         <Panel>
-                                                            <TextBlock Text="📋" FontSize="12" Opacity="0.75" IsVisible="{Binding !IsCopied}" />
-                                                            <TextBlock Text="✓" FontSize="12" Foreground="#10B981" FontWeight="Bold" IsVisible="{Binding IsCopied}" />
+                                                            <TextBlock Text="📋" FontSize="{DynamicResource UiFontSize12}" Opacity="0.75" IsVisible="{Binding !IsCopied}" />
+                                                            <TextBlock Text="✓" FontSize="{DynamicResource UiFontSize12}" Foreground="#10B981" FontWeight="Bold" IsVisible="{Binding IsCopied}" />
                                                         </Panel>
                                                     </Button>
 
@@ -709,7 +709,7 @@
                                                             Command="{Binding #Root.((vm:ClipboardViewModel)DataContext).DeleteItemCommand}"
                                                             CommandParameter="{Binding}"
                                                             ToolTip.Tip="删除记录">
-                                                        <TextBlock Text="🗑" FontSize="12" Opacity="0.65" Foreground="#EF4444" />
+                                                        <TextBlock Text="🗑" FontSize="{DynamicResource UiFontSize12}" Opacity="0.65" Foreground="#EF4444" />
                                                     </Button>
                                                 </StackPanel>
                                             </Grid>
@@ -730,11 +730,11 @@
                                                             Spacing="6"
                                                             Opacity="0.75">
                                                     <TextBlock Text="⇣"
-                                                               FontSize="13"
+                                                               FontSize="{DynamicResource UiFontSize13}"
                                                                Foreground="#007ACC"
                                                                FontWeight="Bold" />
                                                     <TextBlock Text="松开放置在此处"
-                                                               FontSize="11.5"
+                                                               FontSize="{DynamicResource UiFontSize11_5}"
                                                                Foreground="#007ACC"
                                                                FontWeight="SemiBold" />
                                                 </StackPanel>
@@ -753,8 +753,8 @@
                                             CornerRadius="6"
                                             Command="{Binding StartNewPhraseCommand}">
                                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <TextBlock Text="➕" FontSize="12" VerticalAlignment="Center" />
-                                            <TextBlock Text="新增常用语" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <TextBlock Text="➕" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                                            <TextBlock Text="新增常用语" FontSize="{DynamicResource UiFontSize12}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
                                 </Border>
@@ -790,12 +790,12 @@
                                                           Cursor="Hand">
                                                         <StackPanel VerticalAlignment="Center" Margin="2,0,4,0">
                                                             <TextBlock Text="{Binding Preview}"
-                                                                       FontSize="13.5"
+                                                                       FontSize="{DynamicResource UiFontSize13_5}"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        MaxLines="2" />
                                                             <!-- 时间与字符统计小字 -->
                                                             <TextBlock Text="{Binding TimeAndCharCount}"
-                                                                       FontSize="10.5"
+                                                                       FontSize="{DynamicResource UiFontSize10_5}"
                                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                        Opacity="0.6"
                                                                        Margin="0,3,0,0" />
@@ -812,7 +812,7 @@
                                                                 Command="{Binding #Root.((vm:ClipboardViewModel)DataContext).StartEditPhraseCommand}"
                                                                 CommandParameter="{Binding}"
                                                                 ToolTip.Tip="在右侧编辑该常用语">
-                                                            <TextBlock Text="✎" FontSize="13" Opacity="0.75" />
+                                                            <TextBlock Text="✎" FontSize="{DynamicResource UiFontSize13}" Opacity="0.75" />
                                                         </Button>
 
                                                         <!-- 复制按钮 -->
@@ -821,8 +821,8 @@
                                                                 CommandParameter="{Binding}"
                                                                 ToolTip.Tip="复制到剪贴板">
                                                             <Panel>
-                                                                <TextBlock Text="📋" FontSize="12" Opacity="0.75" IsVisible="{Binding !IsCopied}" />
-                                                                <TextBlock Text="✓" FontSize="12" Foreground="#10B981" FontWeight="Bold" IsVisible="{Binding IsCopied}" />
+                                                                <TextBlock Text="📋" FontSize="{DynamicResource UiFontSize12}" Opacity="0.75" IsVisible="{Binding !IsCopied}" />
+                                                                <TextBlock Text="✓" FontSize="{DynamicResource UiFontSize12}" Foreground="#10B981" FontWeight="Bold" IsVisible="{Binding IsCopied}" />
                                                             </Panel>
                                                         </Button>
 
@@ -831,7 +831,7 @@
                                                                 Command="{Binding #Root.((vm:ClipboardViewModel)DataContext).DeletePhraseCommand}"
                                                                 CommandParameter="{Binding}"
                                                                 ToolTip.Tip="删除常用语">
-                                                            <TextBlock Text="🗑" FontSize="12" Opacity="0.65" Foreground="#EF4444" />
+                                                            <TextBlock Text="🗑" FontSize="{DynamicResource UiFontSize12}" Opacity="0.65" Foreground="#EF4444" />
                                                         </Button>
                                                     </StackPanel>
                                                 </Grid>
@@ -852,11 +852,11 @@
                                                                 Spacing="6"
                                                                 Opacity="0.75">
                                                         <TextBlock Text="⇣"
-                                                                   FontSize="13"
+                                                                   FontSize="{DynamicResource UiFontSize13}"
                                                                    Foreground="#007ACC"
                                                                    FontWeight="Bold" />
                                                         <TextBlock Text="松开放置在此处"
-                                                                   FontSize="11.5"
+                                                                   FontSize="{DynamicResource UiFontSize11_5}"
                                                                    Foreground="#007ACC"
                                                                    FontWeight="SemiBold" />
                                                     </StackPanel>
@@ -887,12 +887,12 @@
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                     <TextBlock x:Name="DragPreviewText"
-                                               FontSize="13"
+                                               FontSize="{DynamicResource UiFontSize13}"
                                                FontWeight="SemiBold"
                                                TextTrimming="CharacterEllipsis"
                                                MaxLines="2" />
                                     <TextBlock x:Name="DragPreviewSubText"
-                                               FontSize="10.5"
+                                               FontSize="{DynamicResource UiFontSize10_5}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                Opacity="0.6"
                                                Margin="0,3,0,0" />
@@ -904,7 +904,7 @@
                                         VerticalAlignment="Center"
                                         Margin="6,0,0,0">
                                     <TextBlock Text="移动中..."
-                                               FontSize="11"
+                                               FontSize="{DynamicResource UiFontSize11}"
                                                Foreground="#007ACC"
                                                FontWeight="SemiBold" />
                                 </Border>
@@ -926,16 +926,16 @@
                             <!-- 详情头部元数据 -->
                             <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="True">
                                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <TextBlock Text="内容详情" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Text="内容详情" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
                                     <Border Background="{DynamicResource AccentFillColorTertiaryBrush}" CornerRadius="4" Padding="6,2"
                                             IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                        <TextBlock Text="{Binding SelectedItem.ContentTypeBadge}" FontSize="11"
+                                        <TextBlock Text="{Binding SelectedItem.ContentTypeBadge}" FontSize="{DynamicResource UiFontSize11}"
                                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" FontWeight="Medium" />
                                     </Border>
-                                    <TextBlock Text="{Binding SelectedItem.CharCount, StringFormat='{}{0} 字符'}" FontSize="11"
+                                    <TextBlock Text="{Binding SelectedItem.CharCount, StringFormat='{}{0} 字符'}" FontSize="{DynamicResource UiFontSize11}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
                                                IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                    <TextBlock Text="{Binding SelectedItem.LineCount, StringFormat='{}{0} 行'}" FontSize="11"
+                                    <TextBlock Text="{Binding SelectedItem.LineCount, StringFormat='{}{0} 行'}" FontSize="{DynamicResource UiFontSize11}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
                                                IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                 </StackPanel>
@@ -946,8 +946,8 @@
                                             Command="{Binding CopyItemCommand}"
                                             CommandParameter="{Binding SelectedItem}">
                                         <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <TextBlock Text="📋" FontSize="11" />
-                                            <TextBlock Text="复制" FontWeight="SemiBold" FontSize="11.5" />
+                                            <TextBlock Text="📋" FontSize="{DynamicResource UiFontSize11}" />
+                                            <TextBlock Text="复制" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
                                         </StackPanel>
                                     </Button>
 
@@ -958,8 +958,8 @@
                                         <StackPanel Orientation="Horizontal" Spacing="4">
                                             <TextBlock Text="{Binding SelectedItem.FavoriteIcon}"
                                                        Foreground="{Binding SelectedItem.FavoriteColor}"
-                                                       FontSize="12" VerticalAlignment="Center" />
-                                            <TextBlock Text="常用语" FontSize="11.5" VerticalAlignment="Center" />
+                                                       FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                                            <TextBlock Text="常用语" FontSize="{DynamicResource UiFontSize11_5}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
 
@@ -968,8 +968,8 @@
                                             CommandParameter="{Binding SelectedItem}"
                                             ToolTip.Tip="广播到其他局域网设备">
                                         <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <TextBlock Text="📡" FontSize="11" />
-                                            <TextBlock Text="同步" FontSize="11.5" />
+                                            <TextBlock Text="📡" FontSize="{DynamicResource UiFontSize11}" />
+                                            <TextBlock Text="同步" FontSize="{DynamicResource UiFontSize11_5}" />
                                         </StackPanel>
                                     </Button>
 
@@ -977,7 +977,7 @@
                                             Command="{Binding DeleteItemCommand}"
                                             CommandParameter="{Binding SelectedItem}"
                                             ToolTip.Tip="删除本条记录">
-                                        <TextBlock Text="🗑" FontSize="11" Foreground="#EF4444" />
+                                        <TextBlock Text="🗑" FontSize="{DynamicResource UiFontSize11}" Foreground="#EF4444" />
                                     </Button>
                                 </StackPanel>
                             </DockPanel>
@@ -997,14 +997,14 @@
                                              BorderThickness="0"
                                              Background="Transparent"
                                              FontFamily="Consolas, Cascadia Code, Microsoft YaHei, monospace"
-                                             FontSize="13"
+                                             FontSize="{DynamicResource UiFontSize13}"
                                              IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
                                     <TextBlock Text="请在左侧选择一条剪贴记录进行查看"
                                                Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                HorizontalAlignment="Center"
                                                VerticalAlignment="Center"
-                                               FontSize="13"
+                                               FontSize="{DynamicResource UiFontSize13}"
                                                IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNull}}" />
                                 </Panel>
                             </Border>
@@ -1013,7 +1013,7 @@
                             <DockPanel Grid.Row="2" Margin="0,8,0,0">
                                 <TextBlock Text="{Binding SyncStatusText}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            VerticalAlignment="Center" />
                             </DockPanel>
                         </Grid>
@@ -1022,8 +1022,8 @@
                         <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsPhrasesTabSelected}">
                             <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="True">
                                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding PhraseDetailTitle}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding PhraseEditorText.Length, StringFormat='{}{0} 字符'}" FontSize="11"
+                                    <TextBlock Text="{Binding PhraseDetailTitle}" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding PhraseEditorText.Length, StringFormat='{}{0} 字符'}" FontSize="{DynamicResource UiFontSize11}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
 
@@ -1032,8 +1032,8 @@
                                             Command="{Binding StartNewPhraseCommand}"
                                             ToolTip.Tip="新建一条常用语">
                                         <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <TextBlock Text="➕" FontSize="11" />
-                                            <TextBlock Text="新建" FontSize="11.5" />
+                                            <TextBlock Text="➕" FontSize="{DynamicResource UiFontSize11}" />
+                                            <TextBlock Text="新建" FontSize="{DynamicResource UiFontSize11_5}" />
                                         </StackPanel>
                                     </Button>
 
@@ -1041,8 +1041,8 @@
                                             Command="{Binding SavePhraseCommand}"
                                             ToolTip.Tip="保存当前常用语内容">
                                         <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <TextBlock Text="💾" FontSize="11" />
-                                            <TextBlock Text="保存" FontWeight="SemiBold" FontSize="11.5" />
+                                            <TextBlock Text="💾" FontSize="{DynamicResource UiFontSize11}" />
+                                            <TextBlock Text="保存" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
                                         </StackPanel>
                                     </Button>
 
@@ -1052,8 +1052,8 @@
                                             IsVisible="{Binding HasSelectedPhrase}"
                                             ToolTip.Tip="复制当前常用语到系统剪贴板">
                                         <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <TextBlock Text="📋" FontSize="11" />
-                                            <TextBlock Text="复制" FontSize="11.5" />
+                                            <TextBlock Text="📋" FontSize="{DynamicResource UiFontSize11}" />
+                                            <TextBlock Text="复制" FontSize="{DynamicResource UiFontSize11_5}" />
                                         </StackPanel>
                                     </Button>
 
@@ -1063,8 +1063,8 @@
                                             IsVisible="{Binding HasSelectedPhrase}"
                                             ToolTip.Tip="同步当前常用语到局域网设备">
                                         <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <TextBlock Text="📡" FontSize="11" />
-                                            <TextBlock Text="同步" FontSize="11.5" />
+                                            <TextBlock Text="📡" FontSize="{DynamicResource UiFontSize11}" />
+                                            <TextBlock Text="同步" FontSize="{DynamicResource UiFontSize11_5}" />
                                         </StackPanel>
                                     </Button>
 
@@ -1073,7 +1073,7 @@
                                             CommandParameter="{Binding SelectedPhrase}"
                                             IsVisible="{Binding HasSelectedPhrase}"
                                             ToolTip.Tip="删除当前常用语">
-                                        <TextBlock Text="🗑" FontSize="11" Foreground="#EF4444" />
+                                        <TextBlock Text="🗑" FontSize="{DynamicResource UiFontSize11}" Foreground="#EF4444" />
                                     </Button>
                                 </StackPanel>
                             </DockPanel>
@@ -1099,25 +1099,25 @@
                                                  Background="Transparent"
                                                  PlaceholderText="在此输入或编辑常用语内容，点击右上角「💾 保存」即可生效..."
                                                  FontFamily="Consolas, Cascadia Code, Microsoft YaHei, monospace"
-                                                 FontSize="13" />
+                                                 FontSize="{DynamicResource UiFontSize13}" />
                                         <!-- 实时光标位置提示栏 -->
                                         <DockPanel Grid.Row="1" Margin="2,6,2,0" LastChildFill="True">
                                             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                <TextBlock Text="📍" FontSize="11" VerticalAlignment="Center" />
+                                                <TextBlock Text="📍" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
                                                 <TextBlock Text="{Binding CursorPositionText}"
-                                                           FontSize="11"
+                                                           FontSize="{DynamicResource UiFontSize11}"
                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                            VerticalAlignment="Center" />
                                             </StackPanel>
                                             <Button DockPanel.Dock="Right"
                                                     HorizontalAlignment="Right"
                                                     Padding="8,2"
-                                                    FontSize="11"
+                                                    FontSize="{DynamicResource UiFontSize11}"
                                                     Command="{Binding UseCurrentCaretPositionCommand}"
                                                     ToolTip.Tip="将当前光标字符位置一键填入下方条件追加位置">
                                                 <StackPanel Orientation="Horizontal" Spacing="4">
-                                                    <TextBlock Text="🎯" FontSize="10" />
-                                                    <TextBlock Text="设为追加位置" FontSize="11" />
+                                                    <TextBlock Text="🎯" FontSize="{DynamicResource UiFontSize10}" />
+                                                    <TextBlock Text="设为追加位置" FontSize="{DynamicResource UiFontSize11}" />
                                                 </StackPanel>
                                             </Button>
                                         </DockPanel>
@@ -1136,15 +1136,15 @@
                                             <!-- 标题栏与功能开关 (Grid 左右自适应分栏，彻底杜绝标题被竖向挤压) -->
                                             <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                                                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                    <TextBlock Text="⏰" FontSize="13" VerticalAlignment="Center" />
+                                                    <TextBlock Text="⏰" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
                                                     <TextBlock Text="按当天时段条件动态追加文字"
                                                                FontWeight="SemiBold"
-                                                               FontSize="12.5"
+                                                               FontSize="{DynamicResource UiFontSize12_5}"
                                                                TextWrapping="NoWrap"
                                                                VerticalAlignment="Center" />
                                                     <Border Background="#15000000" CornerRadius="3" Padding="4,1" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding CurrentRulesCountText}"
-                                                                   FontSize="10.5"
+                                                                   FontSize="{DynamicResource UiFontSize10_5}"
                                                                    TextWrapping="NoWrap"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                                     </Border>
@@ -1166,7 +1166,7 @@
                                                     <!-- 0. 常用规则模板复用栏（支持快速套用、一键另存为自定名称模板） -->
                                                     <Border Background="#0C888888" CornerRadius="4" Padding="6,4">
                                                         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" VerticalAlignment="Center">
-                                                            <TextBlock Grid.Column="0" Text="📋 常用模板:" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                            <TextBlock Grid.Column="0" Text="📋 常用模板:" FontSize="{DynamicResource UiFontSize11_5}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
                                                             <ComboBox Grid.Column="1"
                                                                       ItemsSource="{Binding SavedRuleTemplates}"
                                                                       SelectedItem="{Binding SelectedRuleTemplate}"
@@ -1174,43 +1174,43 @@
                                                                       Height="28" Padding="8,2" Margin="0,0,6,0">
                                                                 <ComboBox.ItemTemplate>
                                                                     <DataTemplate>
-                                                                        <TextBlock Text="{Binding DisplayTitle}" FontSize="11" VerticalAlignment="Center" />
+                                                                        <TextBlock Text="{Binding DisplayTitle}" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
                                                                     </DataTemplate>
                                                                 </ComboBox.ItemTemplate>
                                                             </ComboBox>
-                                                            <Button Grid.Column="2" Padding="8,3" FontSize="11" Margin="0,0,4,0"
+                                                            <Button Grid.Column="2" Padding="8,3" FontSize="{DynamicResource UiFontSize11}" Margin="0,0,4,0"
                                                                     Command="{Binding ApplySelectedTemplateCommand}"
                                                                     IsEnabled="{Binding SelectedRuleTemplate, Converter={x:Static ObjectConverters.IsNotNull}}"
                                                                     ToolTip.Tip="将选中的模板内容快速填入下方规则表单">
-                                                                <TextBlock Text="⚡ 套用" FontSize="11" />
+                                                                <TextBlock Text="⚡ 套用" FontSize="{DynamicResource UiFontSize11}" />
                                                             </Button>
-                                                            <Button Grid.Column="3" Padding="6,3" FontSize="11" Margin="0,0,6,0" Classes="subtle"
+                                                            <Button Grid.Column="3" Padding="6,3" FontSize="{DynamicResource UiFontSize11}" Margin="0,0,6,0" Classes="subtle"
                                                                     Command="{Binding DeleteRuleTemplateCommand}"
                                                                     IsEnabled="{Binding SelectedRuleTemplate, Converter={x:Static ObjectConverters.IsNotNull}}"
                                                                     ToolTip.Tip="删除当前选中的模板">
-                                                                <TextBlock Text="🗑" FontSize="11" Foreground="#EF4444" />
+                                                                <TextBlock Text="🗑" FontSize="{DynamicResource UiFontSize11}" Foreground="#EF4444" />
                                                             </Button>
-                                                            <Button Grid.Column="4" Padding="8,3" FontSize="11"
+                                                            <Button Grid.Column="4" Padding="8,3" FontSize="{DynamicResource UiFontSize11}"
                                                                     ToolTip.Tip="将当前填写的规则保存为新模板，下次可直接套用">
                                                                 <Button.Flyout>
                                                                     <Flyout Placement="BottomEdgeAlignedRight">
                                                                         <StackPanel Width="220" Spacing="8" Margin="4">
-                                                                            <TextBlock Text="⭐ 保存为常用规则模板" FontWeight="SemiBold" FontSize="12" />
-                                                                            <TextBlock Text="自定模板名称:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                            <TextBlock Text="⭐ 保存为常用规则模板" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" />
+                                                                            <TextBlock Text="自定模板名称:" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                                                             <TextBox Text="{Binding NewTemplateCustomName}"
                                                                                      PlaceholderText="如：早间问候、夜间值班..."
                                                                                      Height="28" />
                                                                             <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                                                                     Padding="6,4"
                                                                                     Command="{Binding SaveCurrentAsTemplateCommand}">
-                                                                                <TextBlock Text="💾 确认保存模板" FontWeight="SemiBold" FontSize="11.5" />
+                                                                                <TextBlock Text="💾 确认保存模板" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
                                                                             </Button>
                                                                         </StackPanel>
                                                                     </Flyout>
                                                                 </Button.Flyout>
                                                                 <StackPanel Orientation="Horizontal" Spacing="4">
-                                                                    <TextBlock Text="⭐" FontSize="11" />
-                                                                    <TextBlock Text="存为模板..." FontSize="11" />
+                                                                    <TextBlock Text="⭐" FontSize="{DynamicResource UiFontSize11}" />
+                                                                    <TextBlock Text="存为模板..." FontSize="{DynamicResource UiFontSize11}" />
                                                                 </StackPanel>
                                                             </Button>
                                                         </Grid>
@@ -1218,48 +1218,48 @@
 
                                                     <!-- 1. 追加位置与模式 (隐藏遮挡输入的上下按钮，间距舒展不挤压) -->
                                                     <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock Text="追加位置:" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                        <TextBlock Text="追加位置:" FontSize="{DynamicResource UiFontSize11_5}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,2,10,2">
-                                                            <TextBlock Text="第" FontSize="11.5" VerticalAlignment="Center" />
+                                                            <TextBlock Text="第" FontSize="{DynamicResource UiFontSize11_5}" VerticalAlignment="Center" />
                                                             <NumericUpDown Minimum="0" Maximum="9999" Value="{Binding RuleInsertPosition}"
                                                                            ShowButtonSpinner="False"
                                                                            HorizontalContentAlignment="Center"
                                                                            FormatString="0" Width="60" Height="28" Padding="4,2"
                                                                            ToolTip.Tip="直接输入字符序号，如第0个字符为开头" />
-                                                            <TextBlock Text="个字符" FontSize="11.5" VerticalAlignment="Center" />
+                                                            <TextBlock Text="个字符" FontSize="{DynamicResource UiFontSize11_5}" VerticalAlignment="Center" />
                                                         </StackPanel>
                                                         <ComboBox SelectedIndex="{Binding RulePositionMode}" Height="28" Padding="8,2" Margin="0,2,10,2">
                                                             <ComboBoxItem Content="在字符前面插入" />
                                                             <ComboBoxItem Content="在字符后面追加" />
                                                         </ComboBox>
                                                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,2">
-                                                            <Button Padding="8,3" FontSize="11" Command="{Binding SetPositionToStartCommand}" Content="⏪ 开头 (第0字符)" ToolTip.Tip="快捷设为在文本开头插入" />
-                                                            <Button Padding="8,3" FontSize="11" Command="{Binding SetPositionToEndCommand}" Content="⏩ 末尾" ToolTip.Tip="快捷设为在文本最末尾追加" />
+                                                            <Button Padding="8,3" FontSize="{DynamicResource UiFontSize11}" Command="{Binding SetPositionToStartCommand}" Content="⏪ 开头 (第0字符)" ToolTip.Tip="快捷设为在文本开头插入" />
+                                                            <Button Padding="8,3" FontSize="{DynamicResource UiFontSize11}" Command="{Binding SetPositionToEndCommand}" Content="⏩ 末尾" ToolTip.Tip="快捷设为在文本最末尾追加" />
                                                         </StackPanel>
                                                     </WrapPanel>
 
                                                     <!-- 2. 生效时段 (预设时段按钮：06-10早上，10-12上午，12-14中午，14-18下午，18-22晚上，22-06夜间) -->
                                                     <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <TextBlock Text="生效时段:" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                        <TextBlock Text="生效时段:" FontSize="{DynamicResource UiFontSize11_5}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,2,8,2">
                                                             <TextBox Text="{Binding RuleStartTime}" Width="60" Height="28" PlaceholderText="06:00" />
-                                                            <TextBlock Text="至" FontSize="11.5" VerticalAlignment="Center" />
+                                                            <TextBlock Text="至" FontSize="{DynamicResource UiFontSize11_5}" VerticalAlignment="Center" />
                                                             <TextBox Text="{Binding RuleEndTime}" Width="60" Height="28" PlaceholderText="10:00" />
-                                                            <TextBlock Text="(HH:mm)" FontSize="10" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                                            <TextBlock Text="(HH:mm)" FontSize="{DynamicResource UiFontSize10}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                                         </StackPanel>
                                                         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="10.5" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="early_morning" Content="早上 (06-10)" />
-                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="10.5" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="morning" Content="上午 (10-12)" />
-                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="10.5" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="noon" Content="中午 (12-14)" />
-                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="10.5" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="afternoon" Content="下午 (14-18)" />
-                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="10.5" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="evening" Content="晚上 (18-22)" />
-                                                            <Button Margin="0,2,0,2" Padding="6,2" FontSize="10.5" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="night" Content="夜间 (22-06)" />
+                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="{DynamicResource UiFontSize10_5}" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="early_morning" Content="早上 (06-10)" />
+                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="{DynamicResource UiFontSize10_5}" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="morning" Content="上午 (10-12)" />
+                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="{DynamicResource UiFontSize10_5}" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="noon" Content="中午 (12-14)" />
+                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="{DynamicResource UiFontSize10_5}" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="afternoon" Content="下午 (14-18)" />
+                                                            <Button Margin="0,2,4,2" Padding="6,2" FontSize="{DynamicResource UiFontSize10_5}" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="evening" Content="晚上 (18-22)" />
+                                                            <Button Margin="0,2,0,2" Padding="6,2" FontSize="{DynamicResource UiFontSize10_5}" Command="{Binding SetPresetTimeRangeCommand}" CommandParameter="night" Content="夜间 (22-06)" />
                                                         </WrapPanel>
                                                     </WrapPanel>
 
                                                     <!-- 3. 追加文字内容 -->
                                                     <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
-                                                        <TextBlock Grid.Column="0" Text="追加文字:" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                        <TextBlock Grid.Column="0" Text="追加文字:" FontSize="{DynamicResource UiFontSize11_5}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                                         <TextBox Grid.Column="1" Text="{Binding RuleAppendText}"
                                                                  Height="28"
                                                                  PlaceholderText="输入满足时段条件时自动追加/插入的文本 (如【上午好】、今日排班等)..." />
@@ -1269,23 +1269,23 @@
                                                     <DockPanel LastChildFill="False" Margin="0,2,0,0">
                                                         <TextBlock DockPanel.Dock="Left"
                                                                    Text="✏ 正在编辑已选规则，完成后点击保存"
-                                                                   FontSize="11"
+                                                                   FontSize="{DynamicResource UiFontSize11}"
                                                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                                    VerticalAlignment="Center"
                                                                    IsVisible="{Binding IsEditingRule}" />
                                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
-                                                            <Button Padding="8,4" FontSize="11"
+                                                            <Button Padding="8,4" FontSize="{DynamicResource UiFontSize11}"
                                                                     Command="{Binding CancelEditRuleCommand}"
                                                                     IsVisible="{Binding IsEditingRule}"
                                                                     ToolTip.Tip="取消修改并清空规则输入表单">
-                                                                <TextBlock Text="✖ 取消编辑" FontSize="11" />
+                                                                <TextBlock Text="✖ 取消编辑" FontSize="{DynamicResource UiFontSize11}" />
                                                             </Button>
                                                             <Button Classes="accent" Padding="12,5"
                                                                     Command="{Binding AddOrUpdateRuleCommand}"
                                                                     ToolTip.Tip="添加为新规则或保存当前规则修改">
                                                                 <StackPanel Orientation="Horizontal" Spacing="5">
-                                                                    <TextBlock Text="{Binding RuleSubmitButtonIcon}" FontSize="12" />
-                                                                    <TextBlock Text="{Binding RuleSubmitButtonText}" FontWeight="SemiBold" FontSize="11.5" />
+                                                                    <TextBlock Text="{Binding RuleSubmitButtonIcon}" FontSize="{DynamicResource UiFontSize12}" />
+                                                                    <TextBlock Text="{Binding RuleSubmitButtonText}" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}" />
                                                                 </StackPanel>
                                                             </Button>
                                                         </StackPanel>
@@ -1301,14 +1301,14 @@
                                                     Padding="7,5">
                                                 <Grid RowDefinitions="Auto,Auto">
                                                     <DockPanel Grid.Row="0" LastChildFill="True">
-                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding RuleTimeStatusText}" FontSize="11" FontWeight="SemiBold" />
-                                                        <TextBlock DockPanel.Dock="Right" Text="规则应用模拟" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                        <TextBlock DockPanel.Dock="Left" Text="{Binding RuleTimeStatusText}" FontSize="{DynamicResource UiFontSize11}" FontWeight="SemiBold" />
+                                                        <TextBlock DockPanel.Dock="Right" Text="规则应用模拟" FontSize="{DynamicResource UiFontSize10_5}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                                     </DockPanel>
                                                     <TextBlock Grid.Row="1"
                                                                Text="{Binding RulePreviewOutputText}"
                                                                TextWrapping="Wrap"
                                                                FontFamily="Consolas, Cascadia Code, Microsoft YaHei, monospace"
-                                                               FontSize="11.5"
+                                                               FontSize="{DynamicResource UiFontSize11_5}"
                                                                Margin="0,3,0,0"
                                                                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                                 </Grid>
@@ -1317,8 +1317,8 @@
                                             <!-- 6. 已配置时段规则列表 (支持多规则配置、独立开关、编辑、删除) -->
                                             <StackPanel Spacing="6">
                                                 <DockPanel LastChildFill="True">
-                                                    <TextBlock DockPanel.Dock="Left" Text="📋 已配置的时段规则列表" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentRulesCountText}" FontSize="11"
+                                                    <TextBlock DockPanel.Dock="Left" Text="📋 已配置的时段规则列表" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentRulesCountText}" FontSize="{DynamicResource UiFontSize11}"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                                 </DockPanel>
 
@@ -1331,7 +1331,7 @@
                                                         Padding="12,10"
                                                         HorizontalAlignment="Stretch">
                                                     <TextBlock Text="暂未配置时段规则，在上方填写时段与追加文字后点击「➕ 添加为时段规则」"
-                                                               FontSize="11"
+                                                               FontSize="{DynamicResource UiFontSize11}"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                HorizontalAlignment="Center" />
                                                 </Border>
@@ -1357,39 +1357,39 @@
                                                                     <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                                                                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                                                             <Border Background="#15000000" CornerRadius="3" Padding="5,1">
-                                                                                <TextBlock Text="{Binding TimeRangeText}" FontSize="11" FontWeight="SemiBold" />
+                                                                                <TextBlock Text="{Binding TimeRangeText}" FontSize="{DynamicResource UiFontSize11}" FontWeight="SemiBold" />
                                                                             </Border>
                                                                             <Border IsVisible="{Binding IsCurrentlyActive}"
                                                                                     Background="#2510B981" CornerRadius="3" Padding="4,1">
-                                                                                <TextBlock Text="🟢 生效中" FontSize="10" Foreground="#10B981" FontWeight="SemiBold" />
+                                                                                <TextBlock Text="🟢 生效中" FontSize="{DynamicResource UiFontSize10}" Foreground="#10B981" FontWeight="SemiBold" />
                                                                             </Border>
-                                                                            <TextBlock Text="{Binding PositionSummaryText}" FontSize="10.5"
+                                                                            <TextBlock Text="{Binding PositionSummaryText}" FontSize="{DynamicResource UiFontSize10_5}"
                                                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                                                         </StackPanel>
                                                                         <TextBlock Text="{Binding AppendTextDisplay}"
-                                                                                   FontSize="11.5"
+                                                                                   FontSize="{DynamicResource UiFontSize11_5}"
                                                                                    TextTrimming="CharacterEllipsis"
                                                                                    MaxLines="1"
                                                                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                                                     </StackPanel>
                                                                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                                        <Button Classes="subtle" Padding="6,3" FontSize="11"
+                                                                        <Button Classes="subtle" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                                 Command="{Binding #Root.((vm:ClipboardViewModel)DataContext).SaveRuleAsTemplateCommand}"
                                                                                 CommandParameter="{Binding}"
                                                                                 ToolTip.Tip="将此规则另存为常用模板，供其他常用语复用">
-                                                                            <TextBlock Text="⭐" FontSize="11" Foreground="#F59E0B" />
+                                                                            <TextBlock Text="⭐" FontSize="{DynamicResource UiFontSize11}" Foreground="#F59E0B" />
                                                                         </Button>
-                                                                        <Button Classes="subtle" Padding="6,3" FontSize="11"
+                                                                        <Button Classes="subtle" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                                 Command="{Binding #Root.((vm:ClipboardViewModel)DataContext).EditRuleCommand}"
                                                                                 CommandParameter="{Binding}"
                                                                                 ToolTip.Tip="编辑此时段规则">
-                                                                            <TextBlock Text="✏ 编辑" FontSize="11" />
+                                                                            <TextBlock Text="✏ 编辑" FontSize="{DynamicResource UiFontSize11}" />
                                                                         </Button>
-                                                                        <Button Classes="subtle" Padding="6,3" FontSize="11"
+                                                                        <Button Classes="subtle" Padding="6,3" FontSize="{DynamicResource UiFontSize11}"
                                                                                 Command="{Binding #Root.((vm:ClipboardViewModel)DataContext).DeleteRuleCommand}"
                                                                                 CommandParameter="{Binding}"
                                                                                 ToolTip.Tip="删除此时段规则">
-                                                                            <TextBlock Text="🗑" FontSize="11" Foreground="#EF4444" />
+                                                                            <TextBlock Text="🗑" FontSize="{DynamicResource UiFontSize11}" Foreground="#EF4444" />
                                                                         </Button>
                                                                     </StackPanel>
                                                                 </Grid>
@@ -1406,7 +1406,7 @@
                             <DockPanel Grid.Row="2" Margin="0,8,0,0">
                                 <TextBlock Text="{Binding SyncStatusText}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            VerticalAlignment="Center" />
                             </DockPanel>
                         </Grid>

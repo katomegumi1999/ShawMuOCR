@@ -20,10 +20,19 @@ public partial class ScreenshotEditorControl
     // 绘制状态
     private bool _isDrawing;
     private Point _startPoint;
-    private Control? _previewControl;
+    // 拖拽中的图元本身：预览与最终提交共用同一个对象，避免两套绘制语义。
+    private IImageElement? _previewElement;
     private readonly List<SKPoint> _activePoints = new();
     private MosaicElement? _liveMosaicElement;
     private EraserElement? _liveEraserElement;
+
+    private void UpdateSkiaPreview() => SkiaPreviewControl?.Update(_previewElement, _displayScale);
+
+    private void ClearSkiaPreview()
+    {
+        _previewElement = null;
+        SkiaPreviewControl?.Update(null, _displayScale);
+    }
 
     // ==========================================
     // 还原清空逻辑
@@ -45,7 +54,7 @@ public partial class ScreenshotEditorControl
         {
             DrawingOverlayCanvas.Children.Remove(shape);
         }
-        _previewControl = null;
+        ClearSkiaPreview();
 
         if (_doc == null)
         {
@@ -178,11 +187,7 @@ public partial class ScreenshotEditorControl
             return;
         }
 
-        if (_previewControl != null)
-        {
-            DrawingOverlayCanvas.Children.Remove(_previewControl);
-            _previewControl = null;
-        }
+        ClearSkiaPreview();
 
         e.Pointer.Capture(DrawingOverlayCanvas);
 
@@ -353,64 +358,67 @@ public partial class ScreenshotEditorControl
             return;
         }
 
-        // 4. 其他图元绘制初始化
+        // 4. 其他图元绘制初始化：直接创建最终图元，交给 Skia 预览层实时绘制
         _isDrawing = true;
         _startPoint = pt;
         _activePoints.Clear();
         _activePoints.Add(new SKPoint(imgX, imgY));
 
-        var colorBrush = new SolidColorBrush(Color.FromArgb(_currentColor.Alpha, _currentColor.Red, _currentColor.Green, _currentColor.Blue));
-        double dipStroke = Math.Max(1.0, _currentStrokeWidth * _displayScale);
-
         if (_currentTool == EditorTool.Rectangle)
         {
-            var rect = new Avalonia.Controls.Shapes.Rectangle
+            _previewElement = new RectangleElement
             {
-                Stroke = colorBrush,
-                StrokeThickness = dipStroke
+                Left = imgX,
+                Top = imgY,
+                Right = imgX,
+                Bottom = imgY,
+                Color = _currentColor,
+                StrokeWidth = _currentStrokeWidth
             };
-            Canvas.SetLeft(rect, pt.X);
-            Canvas.SetTop(rect, pt.Y);
-            _previewControl = rect;
-            DrawingOverlayCanvas.Children.Add(rect);
         }
         else if (_currentTool == EditorTool.Ellipse)
         {
-            var ellipse = new Avalonia.Controls.Shapes.Ellipse
+            _previewElement = new EllipseElement
             {
-                Stroke = colorBrush,
-                StrokeThickness = dipStroke
+                Left = imgX,
+                Top = imgY,
+                Right = imgX,
+                Bottom = imgY,
+                Color = _currentColor,
+                StrokeWidth = _currentStrokeWidth
             };
-            Canvas.SetLeft(ellipse, pt.X);
-            Canvas.SetTop(ellipse, pt.Y);
-            _previewControl = ellipse;
-            DrawingOverlayCanvas.Children.Add(ellipse);
         }
         else if (_currentTool is EditorTool.Line or EditorTool.Arrow)
         {
-            var line = new Avalonia.Controls.Shapes.Line
-            {
-                Stroke = colorBrush,
-                StrokeThickness = dipStroke,
-                StrokeLineCap = PenLineCap.Round,
-                StartPoint = pt,
-                EndPoint = pt
-            };
-            _previewControl = line;
-            DrawingOverlayCanvas.Children.Add(line);
+            _previewElement = _currentTool == EditorTool.Line
+                ? new LineElement
+                {
+                    StartX = imgX,
+                    StartY = imgY,
+                    EndX = imgX,
+                    EndY = imgY,
+                    Color = _currentColor,
+                    StrokeWidth = _currentStrokeWidth
+                }
+                : new ArrowElement
+                {
+                    StartX = imgX,
+                    StartY = imgY,
+                    EndX = imgX,
+                    EndY = imgY,
+                    Color = _currentColor,
+                    StrokeWidth = _currentStrokeWidth
+                };
         }
         else if (_currentTool == EditorTool.Pen)
         {
-            var polyline = new Polyline
+            var pen = new PenElement
             {
-                Stroke = colorBrush,
-                StrokeThickness = dipStroke,
-                StrokeLineCap = PenLineCap.Round,
-                StrokeJoin = PenLineJoin.Round,
-                Points = new Points { pt }
+                Color = _currentColor,
+                StrokeWidth = _currentStrokeWidth
             };
-            _previewControl = polyline;
-            DrawingOverlayCanvas.Children.Add(polyline);
+            pen.Points.Add(new SKPoint(imgX, imgY));
+            _previewElement = pen;
         }
         else if (_currentTool == EditorTool.Mosaic)
         {
@@ -421,6 +429,8 @@ public partial class ScreenshotEditorControl
             _liveMosaicElement.Points.Add(new SKPoint(imgX, imgY));
             UpdateLiveMosaicPreview();
         }
+
+        UpdateSkiaPreview();
     }
 
     private void OnCanvasPointerMoved(object? sender, PointerEventArgs e)
@@ -747,14 +757,14 @@ public partial class ScreenshotEditorControl
             return;
         }
 
-        // D. 绘制预览更新
-        if (!_isDrawing || _previewControl == null) return;
+        // D. 绘制预览更新：只改图元坐标，由 Skia 预览层按最终语义重绘
+        if (!_isDrawing || _previewElement is null) return;
 
         float currImgX = (float)(pt.X / _displayScale);
         float currImgY = (float)(pt.Y / _displayScale);
         bool isShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
-        if (_currentTool == EditorTool.Rectangle && _previewControl is Avalonia.Controls.Shapes.Rectangle rect)
+        if (_previewElement is RectangleElement rect)
         {
             double x = Math.Min(_startPoint.X, pt.X);
             double y = Math.Min(_startPoint.Y, pt.Y);
@@ -768,12 +778,12 @@ public partial class ScreenshotEditorControl
                 if (pt.X < _startPoint.X) x = _startPoint.X - side;
                 if (pt.Y < _startPoint.Y) y = _startPoint.Y - side;
             }
-            Canvas.SetLeft(rect, x);
-            Canvas.SetTop(rect, y);
-            rect.Width = w;
-            rect.Height = h;
+            rect.Left = (float)(x / _displayScale);
+            rect.Top = (float)(y / _displayScale);
+            rect.Right = (float)((x + w) / _displayScale);
+            rect.Bottom = (float)((y + h) / _displayScale);
         }
-        else if (_currentTool == EditorTool.Ellipse && _previewControl is Avalonia.Controls.Shapes.Ellipse ellipse)
+        else if (_previewElement is EllipseElement ellipse)
         {
             double x = Math.Min(_startPoint.X, pt.X);
             double y = Math.Min(_startPoint.Y, pt.Y);
@@ -787,20 +797,28 @@ public partial class ScreenshotEditorControl
                 if (pt.X < _startPoint.X) x = _startPoint.X - side;
                 if (pt.Y < _startPoint.Y) y = _startPoint.Y - side;
             }
-            Canvas.SetLeft(ellipse, x);
-            Canvas.SetTop(ellipse, y);
-            ellipse.Width = w;
-            ellipse.Height = h;
+            ellipse.Left = (float)(x / _displayScale);
+            ellipse.Top = (float)(y / _displayScale);
+            ellipse.Right = (float)((x + w) / _displayScale);
+            ellipse.Bottom = (float)((y + h) / _displayScale);
         }
-        else if ((_currentTool is EditorTool.Line or EditorTool.Arrow) && _previewControl is Avalonia.Controls.Shapes.Line line)
+        else if (_previewElement is LineElement line)
         {
-            line.EndPoint = pt;
+            line.EndX = currImgX;
+            line.EndY = currImgY;
         }
-        else if (_currentTool == EditorTool.Pen && _previewControl is Polyline poly)
+        else if (_previewElement is ArrowElement arrow)
         {
-            poly.Points.Add(pt);
+            arrow.EndX = currImgX;
+            arrow.EndY = currImgY;
+        }
+        else if (_previewElement is PenElement pen)
+        {
+            pen.Points.Add(new SKPoint(currImgX, currImgY));
             _activePoints.Add(new SKPoint(currImgX, currImgY));
         }
+
+        UpdateSkiaPreview();
     }
 
     private void OnCanvasPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -857,11 +875,9 @@ public partial class ScreenshotEditorControl
         if (!_isDrawing) return;
         _isDrawing = false;
 
-        if (_previewControl != null)
-        {
-            DrawingOverlayCanvas.Children.Remove(_previewControl);
-            _previewControl = null;
-        }
+        var previewElement = _previewElement;
+        _previewElement = null;
+        ClearSkiaPreview();
 
         float startX = (float)(_startPoint.X / _displayScale);
         float startY = (float)(_startPoint.Y / _displayScale);
@@ -872,7 +888,7 @@ public partial class ScreenshotEditorControl
 
         bool isShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
-        if (_currentTool == EditorTool.Rectangle)
+        if (previewElement is RectangleElement rect)
         {
             if (dist < 4f) return;
             float w = Math.Abs(endX - startX);
@@ -886,17 +902,13 @@ public partial class ScreenshotEditorControl
             float finalLeft = (endX >= startX) ? startX : (startX - w);
             float finalTop = (endY >= startY) ? startY : (startY - h);
 
-            _doc.AddElement(new RectangleElement
-            {
-                Left = finalLeft,
-                Top = finalTop,
-                Right = finalLeft + w,
-                Bottom = finalTop + h,
-                Color = _currentColor,
-                StrokeWidth = _currentStrokeWidth
-            });
+            rect.Left = finalLeft;
+            rect.Top = finalTop;
+            rect.Right = finalLeft + w;
+            rect.Bottom = finalTop + h;
+            _doc.AddElement(rect);
         }
-        else if (_currentTool == EditorTool.Ellipse)
+        else if (previewElement is EllipseElement ellipse)
         {
             if (dist < 4f) return;
             float w = Math.Abs(endX - startX);
@@ -910,57 +922,39 @@ public partial class ScreenshotEditorControl
             float finalLeft = (endX >= startX) ? startX : (startX - w);
             float finalTop = (endY >= startY) ? startY : (startY - h);
 
-            _doc.AddElement(new EllipseElement
-            {
-                Left = finalLeft,
-                Top = finalTop,
-                Right = finalLeft + w,
-                Bottom = finalTop + h,
-                Color = _currentColor,
-                StrokeWidth = _currentStrokeWidth
-            });
+            ellipse.Left = finalLeft;
+            ellipse.Top = finalTop;
+            ellipse.Right = finalLeft + w;
+            ellipse.Bottom = finalTop + h;
+            _doc.AddElement(ellipse);
         }
-        else if (_currentTool == EditorTool.Line)
+        else if (previewElement is LineElement line)
         {
             if (dist >= 4f)
             {
-                _doc.AddElement(new LineElement
-                {
-                    StartX = startX,
-                    StartY = startY,
-                    EndX = endX,
-                    EndY = endY,
-                    Color = _currentColor,
-                    StrokeWidth = _currentStrokeWidth
-                });
+                line.StartX = startX;
+                line.StartY = startY;
+                line.EndX = endX;
+                line.EndY = endY;
+                _doc.AddElement(line);
             }
         }
-        else if (_currentTool == EditorTool.Arrow)
+        else if (previewElement is ArrowElement arrow)
         {
             if (dist >= 4f)
             {
-                _doc.AddElement(new ArrowElement
-                {
-                    StartX = startX,
-                    StartY = startY,
-                    EndX = endX,
-                    EndY = endY,
-                    Color = _currentColor,
-                    StrokeWidth = _currentStrokeWidth
-                });
+                arrow.StartX = startX;
+                arrow.StartY = startY;
+                arrow.EndX = endX;
+                arrow.EndY = endY;
+                _doc.AddElement(arrow);
             }
         }
-        else if (_currentTool == EditorTool.Pen)
+        else if (previewElement is PenElement pen)
         {
-            if (_activePoints.Count >= 2)
+            if (pen.Points.Count >= 2)
             {
-                var penElem = new PenElement
-                {
-                    Color = _currentColor,
-                    StrokeWidth = _currentStrokeWidth
-                };
-                penElem.Points.AddRange(_activePoints);
-                _doc.AddElement(penElem);
+                _doc.AddElement(pen);
             }
         }
         else if (_currentTool == EditorTool.Mosaic)

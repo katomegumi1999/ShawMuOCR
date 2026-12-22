@@ -3,6 +3,7 @@ using System.IO;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using ShawMuOCR.Core.Settings;
 using SkiaSharp;
@@ -17,6 +18,7 @@ public interface IThemeService
     double BlurRadius { get; }
     double ComponentOpacity { get; }
     double ButtonOpacity { get; }
+    double FontScale { get; }
     string? BackgroundColorHex { get; }
     string? CardColorHex { get; }
     string? TextColorHex { get; }
@@ -30,6 +32,7 @@ public interface IThemeService
     void SetBlurRadius(double radius);
     void SetComponentOpacity(double opacity);
     void SetButtonOpacity(double opacity);
+    void SetFontScale(double scale);
     void SetBackgroundColor(string? hexColor);
     void SetCardColor(string? hexColor);
     void SetTextColor(string? hexColor);
@@ -47,8 +50,41 @@ public sealed class ThemeService : IThemeService
     private SKBitmap? _cachedBaseSkBitmap;
     private string? _baseBitmapPath;
     private bool _isInternalSaving;
+    private bool _isThemeVariantHooked;
     private System.Threading.CancellationTokenSource? _saveCts;
     private System.Threading.CancellationTokenSource? _blurCts;
+
+    /// <summary>默认底色（未自定义纯色背景时）：浅色微浅灰 / 深色近黑灰。</summary>
+    internal static Color DefaultBackgroundColor => IsDarkThemeVariant
+        ? Color.FromRgb(0x1F, 0x1F, 0x1F)
+        : Color.FromRgb(0xF3, 0xF4, 0xF6);
+
+    /// <summary>默认卡片底色（未自定义卡片色时）：浅色纯白 / 深色深灰。</summary>
+    internal static Color DefaultCardColor => IsDarkThemeVariant
+        ? Color.FromRgb(0x2B, 0x2B, 0x2B)
+        : Colors.White;
+
+    /// <summary>默认正文色（未自定义字体色时）：深色下用浅灰白，浅色下沿用 Fluent 的深灰。</summary>
+    internal static Color DefaultTextColor => IsDarkThemeVariant
+        ? Color.FromRgb(0xED, 0xED, 0xED)
+        : Color.FromRgb(0x1E, 0x29, 0x3B);
+
+    internal static bool IsDarkThemeVariant =>
+        Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+
+    /// <summary>
+    /// 界面里实际用到的全部字号档位。XAML 中统一写成 {DynamicResource UiFontSize11} 等键，
+    /// 主题页改变字体缩放时只需重写这些资源，无需重建界面。新增字号时同步在这里补一档。
+    /// </summary>
+    private static readonly double[] FontSizeTiers =
+    [
+        9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5,
+        14, 15, 16, 18, 20, 22, 26, 30, 36, 38, 42
+    ];
+
+    /// <summary>字号资源键：11 → UiFontSize11，10.5 → UiFontSize10_5。</summary>
+    internal static string GetFontSizeResourceKey(double size) =>
+        "UiFontSize" + size.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture).Replace('.', '_');
 
     public Bitmap? CurrentBackgroundBitmap => _cachedDisplayBitmap;
     public bool HasBackgroundImage => !string.IsNullOrEmpty(_settingsService.Current.ThemeBackgroundImagePath) && File.Exists(_settingsService.Current.ThemeBackgroundImagePath);
@@ -56,6 +92,7 @@ public sealed class ThemeService : IThemeService
     public double BlurRadius => _settingsService.Current.ThemeBackgroundBlurRadius;
     public double ComponentOpacity => _settingsService.Current.ThemeComponentOpacity;
     public double ButtonOpacity => _settingsService.Current.ThemeButtonOpacity;
+    public double FontScale => _settingsService.Current.ThemeFontScale;
     public string? BackgroundColorHex => _settingsService.Current.ThemeBackgroundColorHex;
     public string? CardColorHex => _settingsService.Current.ThemeCardColorHex;
     public string? TextColorHex => _settingsService.Current.ThemeTextColorHex;
@@ -81,6 +118,8 @@ public sealed class ThemeService : IThemeService
 
     public void InitializeTheme()
     {
+        HookThemeVariantChanged();
+
         var s = _settingsService.Current;
         if (!string.IsNullOrEmpty(s.ThemeBackgroundImagePath) && File.Exists(s.ThemeBackgroundImagePath))
         {
@@ -96,6 +135,34 @@ public sealed class ThemeService : IThemeService
             });
         }
 
+        RunOnUIThread(() =>
+        {
+            UpdateApplicationBackgroundColor(s.ThemeBackgroundColorHex);
+            UpdateApplicationThemeBrushes(s.ThemeComponentOpacity, s.ThemeButtonOpacity);
+            UpdateApplicationTextColor(s.ThemeTextColorHex);
+            UpdateApplicationFontSizes(s.ThemeFontScale);
+            ThemeVisualChanged?.Invoke();
+        });
+    }
+
+    /// <summary>
+    /// 系统深浅色切换时，未自定义的默认配色需要整体重算（此前只有字体色跟随 Fluent 主题变化，
+    /// 底色/卡片/控件仍是浅色硬编码，深色下会白底白字）。这里只重放默认值，用户自定义色不受影响。
+    /// </summary>
+    private void HookThemeVariantChanged()
+    {
+        if (_isThemeVariantHooked) return;
+
+        var app = Application.Current;
+        if (app == null) return;
+
+        app.ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        _isThemeVariantHooked = true;
+    }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e)
+    {
+        var s = _settingsService.Current;
         RunOnUIThread(() =>
         {
             UpdateApplicationBackgroundColor(s.ThemeBackgroundColorHex);
@@ -285,6 +352,16 @@ public sealed class ThemeService : IThemeService
         });
     }
 
+    public void SetFontScale(double scale)
+    {
+        double clamped = Math.Clamp(scale, 0.85, 1.4);
+        _settingsService.Current.ThemeFontScale = clamped;
+        DebounceSaveSettings();
+
+        UpdateApplicationFontSizes(clamped);
+        RunOnUIThread(() => ThemeVisualChanged?.Invoke());
+    }
+
     public void SetBackgroundColor(string? hexColor)
     {
         string? normalized = string.IsNullOrWhiteSpace(hexColor) ? null : hexColor.Trim();
@@ -358,6 +435,7 @@ public sealed class ThemeService : IThemeService
             s.ThemeBackgroundBlurRadius = 0.0;
             s.ThemeComponentOpacity = 0.12;
             s.ThemeButtonOpacity = 0.12;
+            s.ThemeFontScale = 1.0;
             s.ThemeBackgroundColorHex = null;
             s.ThemeCardColorHex = null;
             s.ThemeTextColorHex = null;
@@ -380,6 +458,7 @@ public sealed class ThemeService : IThemeService
             UpdateApplicationBackgroundColor(null);
             UpdateApplicationThemeBrushes(0.12, 0.12);
             UpdateApplicationTextColor(null);
+            UpdateApplicationFontSizes(1.0);
             ThemeVisualChanged?.Invoke();
         });
     }
@@ -572,8 +651,8 @@ public sealed class ThemeService : IThemeService
         byte cardAlpha = (byte)((1.0 - Math.Clamp(componentOpacity, 0.0, 1.0)) * 255);
         byte buttonAlpha = (byte)((1.0 - Math.Clamp(buttonOpacity, 0.0, 1.0)) * 255);
 
-        // 解析自定义卡片底色（默认纯白 #FFFFFF）
-        Color baseCardColor = Colors.White;
+        // 解析自定义卡片底色（默认随系统深浅色：浅色纯白 / 深色深灰）
+        Color baseCardColor = DefaultCardColor;
         if (ColorPaletteHelper.TryParseColor(_settingsService.Current.ThemeCardColorHex, out var parsedCardColor))
         {
             baseCardColor = parsedCardColor;
@@ -607,21 +686,30 @@ public sealed class ThemeService : IThemeService
             }
             else
             {
-                // 默认优雅纯净底色（微浅灰白），让半透明卡片在无背景图时也能呈现通透反差感
-                Application.Current.Resources["MainWindowBackdropSolidColorBrush"] = new SolidColorBrush(Color.FromRgb(243, 244, 246));
+                // 默认底色随系统深浅色自动切换：浅色微浅灰 / 深色近黑灰
+                Application.Current.Resources["MainWindowBackdropSolidColorBrush"] = new SolidColorBrush(DefaultBackgroundColor);
             }
         });
     }
 
-    private static readonly string[] TextResourceKeys =
-    [
-        "TextFillColorPrimaryBrush",
-        "TextControlForeground",
-        "TextControlCaretBrush",
-        "ButtonForeground",
-        "TextFillColorSecondaryBrush",
-        "TextFillColorTertiaryBrush"
-    ];
+    /// <summary>
+    /// 按缩放比例重写全部字号资源。只改 FontSize，不动图标与控件尺寸；
+    /// 结果取 0.5px 的整数倍，避免缩放后字体发虚。
+    /// </summary>
+    private static void UpdateApplicationFontSizes(double scale)
+    {
+        if (Application.Current == null) return;
+
+        RunOnUIThread(() =>
+        {
+            double clamped = Math.Clamp(scale, 0.85, 1.4);
+            foreach (double baseSize in FontSizeTiers)
+            {
+                double scaled = Math.Round(baseSize * clamped * 2) / 2;
+                Application.Current.Resources[GetFontSizeResourceKey(baseSize)] = scaled;
+            }
+        });
+    }
 
     private static void UpdateApplicationTextColor(string? hexColor)
     {
@@ -629,14 +717,12 @@ public sealed class ThemeService : IThemeService
 
         RunOnUIThread(() =>
         {
-            if (string.IsNullOrWhiteSpace(hexColor) || !ColorPaletteHelper.TryParseColor(hexColor, out var primaryColor))
-            {
-                foreach (var key in TextResourceKeys)
-                {
-                    Application.Current.Resources.Remove(key);
-                }
-                return;
-            }
+            // Avalonia 12 的经典 FluentTheme 不再提供 WinUI 风格的 TextFillColor*Brush，
+            // 这些键一旦缺失，TextBlock 会退回默认黑色 —— 深色模式下就变成黑底黑字。
+            // 因此无论是否自定义都要显式写入：自定义优先，否则用随系统深浅色切换的默认正文色。
+            Color primaryColor = !ColorPaletteHelper.TryParseColor(hexColor, out var customColor)
+                ? DefaultTextColor
+                : customColor;
 
             var secondaryColor = Color.FromArgb((byte)(primaryColor.A * 0.75), primaryColor.R, primaryColor.G, primaryColor.B);
             var tertiaryColor = Color.FromArgb((byte)(primaryColor.A * 0.55), primaryColor.R, primaryColor.G, primaryColor.B);

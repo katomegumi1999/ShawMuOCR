@@ -26,8 +26,23 @@ public static class TableLineDetector
     /// <summary>下采样后参与统计的目标像素规模，兼顾精度与耗时</summary>
     private const int AnalysisPixelBudget = 200_000;
 
-    /// <summary>一条竖线至少要覆盖该方向 55% 的采样行，才认为是表格线而非文字笔画/背景纹理</summary>
+    /// <summary>一条竖线至少要覆盖该比例的高度（按横带计），才认为是表格线而非文字笔画/背景纹理</summary>
     private const double MinVerticalLineCoverage = 0.55;
+
+    /// <summary>
+    /// 横向切带数量：逐带检测竖线候选并跨带跟踪，而不是要求同一像素列整高连续。
+    /// 拍摄/扫描件常有 1~2° 倾斜，竖线从上到下会横向漂移十几像素，整列统计会直接漏检。
+    /// </summary>
+    private const int TargetBandCount = 16;
+
+    /// <summary>单个横带内某采样列暗像素占比达到该值，才作为竖线候选</summary>
+    private const double BandCandidateCoverage = 0.6;
+
+    /// <summary>相邻横带之间允许的竖线横向漂移（占采样宽度比例，约覆盖 3° 倾斜）</summary>
+    private const double MaxBandDriftRatio = 0.015;
+
+    /// <summary>整条竖线首尾累计允许的最大横向漂移（占采样宽度比例，约覆盖 5° 倾斜）</summary>
+    private const double MaxTotalDriftRatio = 0.08;
 
     /// <summary>绝对深色阈值：纯黑细线的亮度远低于此</summary>
     private const int AbsoluteDarkThreshold = 128;
@@ -125,48 +140,7 @@ public static class TableLineDetector
     {
         columns = new List<(int Left, int Right)>();
 
-        var darkPerColumn = new int[sampledWidth];
-        for (int sy = 0; sy < sampledHeight; sy++)
-        {
-            int rowOffset = sy * sampledWidth;
-            for (int sx = 0; sx < sampledWidth; sx++)
-            {
-                if (luminance[rowOffset + sx] < threshold)
-                {
-                    darkPerColumn[sx]++;
-                }
-            }
-        }
-
-        int minDarkRows = (int)Math.Ceiling(sampledHeight * MinVerticalLineCoverage);
-
-        // 采集候选并把相邻采样格合并成一条线（取组中心映射回原图坐标）
-        var lineCenters = new List<int>();
-        int groupStart = -1;
-        int groupEnd = -1;
-
-        for (int sx = 0; sx <= sampledWidth; sx++)
-        {
-            bool isCandidate = sx < sampledWidth && darkPerColumn[sx] >= minDarkRows;
-
-            if (isCandidate)
-            {
-                if (groupStart < 0)
-                {
-                    groupStart = sx;
-                }
-                groupEnd = sx;
-                continue;
-            }
-
-            if (groupStart >= 0)
-            {
-                int centerSample = (groupStart + groupEnd) / 2;
-                lineCenters.Add(Math.Min(centerSample * step, width - 1));
-                groupStart = -1;
-                groupEnd = -1;
-            }
-        }
+        var lineCenters = FindLineCenters(luminance, sampledWidth, sampledHeight, step, width, threshold);
 
         if (lineCenters.Count == 0)
         {
@@ -216,6 +190,190 @@ public static class TableLineDetector
 
         reason = $"检测到 {innerLines.Count} 条内部竖线 → {columns.Count} 列（阈值 {threshold}）";
         return true;
+    }
+
+    /// <summary>
+    /// 逐横带检测竖线候选并跨带跟踪，返回竖线中心 X 坐标（原图像素，已升序排列）。
+    /// 每条竖线取其轨迹上各带位置的中位数映射回原图坐标：轻微倾斜的表格用单一垂直边界
+    /// 也能正确分列（列归属按文字框中心判定，见 <see cref="OcrTableLayoutBuilder"/>）。
+    /// </summary>
+    private static List<int> FindLineCenters(
+        byte[] luminance,
+        int sampledWidth,
+        int sampledHeight,
+        int step,
+        int width,
+        int threshold)
+    {
+        int bandHeight = Math.Max(8, sampledHeight / TargetBandCount);
+        int bandCount = (sampledHeight + bandHeight - 1) / bandHeight;
+        int maxDrift = Math.Max(2, (int)Math.Ceiling(sampledWidth * MaxBandDriftRatio));
+        int maxTotalDrift = Math.Max(maxDrift * 2, (int)Math.Ceiling(sampledWidth * MaxTotalDriftRatio));
+
+        var tracks = new List<LineTrack>();
+        var columnDark = new int[sampledWidth];
+
+        for (int band = 0; band < bandCount; band++)
+        {
+            int yStart = band * bandHeight;
+            int yEnd = Math.Min(sampledHeight, yStart + bandHeight);
+            int bandRows = yEnd - yStart;
+            Array.Clear(columnDark, 0, sampledWidth);
+
+            for (int sy = yStart; sy < yEnd; sy++)
+            {
+                int rowOffset = sy * sampledWidth;
+                for (int sx = 0; sx < sampledWidth; sx++)
+                {
+                    if (luminance[rowOffset + sx] < threshold)
+                    {
+                        columnDark[sx]++;
+                    }
+                }
+            }
+
+            int minDark = Math.Max(1, (int)Math.Ceiling(bandRows * BandCandidateCoverage));
+            var candidates = CollectBandCandidates(columnDark, sampledWidth, minDark);
+            if (candidates.Count == 0)
+            {
+                continue;
+            }
+
+            MatchCandidatesToTracks(tracks, candidates, maxDrift, maxTotalDrift);
+        }
+
+        int minBands = Math.Max(1, (int)Math.Ceiling(bandCount * MinVerticalLineCoverage));
+        var centers = new List<int>();
+
+        foreach (var track in tracks)
+        {
+            if (track.Samples.Count < minBands)
+            {
+                continue;
+            }
+
+            var samples = track.Samples;
+            samples.Sort();
+            int centerSample = samples[samples.Count / 2];
+            int centerX = Math.Min(centerSample * step, width - 1);
+
+            // 同一条线偶尔被噪声拆成两条轨迹：中心足够接近时只保留一条
+            bool duplicate = false;
+            foreach (int existing in centers)
+            {
+                if (Math.Abs(existing - centerX) <= Math.Max(3, step * 2))
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+
+            if (!duplicate)
+            {
+                centers.Add(centerX);
+            }
+        }
+
+        centers.Sort();
+        return centers;
+    }
+
+    /// <summary>把同一横带内相邻的暗列合并成竖线候选（取组中心）</summary>
+    private static List<int> CollectBandCandidates(int[] columnDark, int sampledWidth, int minDark)
+    {
+        var candidates = new List<int>();
+        int groupStart = -1;
+        int groupEnd = -1;
+
+        for (int sx = 0; sx <= sampledWidth; sx++)
+        {
+            bool isCandidate = sx < sampledWidth && columnDark[sx] >= minDark;
+
+            if (isCandidate)
+            {
+                if (groupStart < 0)
+                {
+                    groupStart = sx;
+                }
+                groupEnd = sx;
+                continue;
+            }
+
+            if (groupStart >= 0)
+            {
+                candidates.Add((groupStart + groupEnd) / 2);
+                groupStart = -1;
+                groupEnd = -1;
+            }
+        }
+
+        return candidates;
+    }
+
+    /// <summary>
+    /// 把当前横带的候选匹配到已有轨迹（或新建轨迹）。
+    /// 采用全局距离贪心匹配而不是按候选顺序先到先得：同一带里出现文字笔画等噪声候选时，
+    /// 距离真实竖线更近的候选优先接续轨迹，避免轨迹被噪声抢走导致中途断裂。
+    /// </summary>
+    private static void MatchCandidatesToTracks(
+        List<LineTrack> tracks,
+        List<int> candidates,
+        int maxDrift,
+        int maxTotalDrift)
+    {
+        var pairs = new List<(int Distance, int CandidateIndex, int TrackIndex)>();
+
+        for (int ci = 0; ci < candidates.Count; ci++)
+        {
+            int cx = candidates[ci];
+            for (int ti = 0; ti < tracks.Count; ti++)
+            {
+                var track = tracks[ti];
+                int distance = Math.Abs(cx - track.LastX);
+                if (distance > maxDrift || Math.Abs(cx - track.FirstX) > maxTotalDrift)
+                {
+                    continue;
+                }
+                pairs.Add((distance, ci, ti));
+            }
+        }
+
+        pairs.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+
+        var candidateUsed = new bool[candidates.Count];
+        var trackUsed = new bool[tracks.Count];
+
+        foreach (var pair in pairs)
+        {
+            if (candidateUsed[pair.CandidateIndex] || trackUsed[pair.TrackIndex])
+            {
+                continue;
+            }
+
+            candidateUsed[pair.CandidateIndex] = true;
+            trackUsed[pair.TrackIndex] = true;
+            var track = tracks[pair.TrackIndex];
+            track.LastX = candidates[pair.CandidateIndex];
+            track.Samples.Add(track.LastX);
+        }
+
+        for (int ci = 0; ci < candidates.Count; ci++)
+        {
+            if (candidateUsed[ci])
+            {
+                continue;
+            }
+
+            int cx = candidates[ci];
+            tracks.Add(new LineTrack { FirstX = cx, LastX = cx, Samples = new List<int> { cx } });
+        }
+    }
+
+    private sealed class LineTrack
+    {
+        public int FirstX;
+        public int LastX;
+        public List<int> Samples = new();
     }
 
     /// <summary>

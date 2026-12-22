@@ -22,6 +22,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // 按当前显示器 DPI 缩放比与工作区收敛初始尺寸：高缩放 / 小屏上不溢出屏幕。
+        // 极少数情况下构造期拿不到 Screens，则等窗口打开后再适配一次。
+        if (!Services.WindowScreenFit.FitInitialSize(this, 1160, 680, 900, 540))
+        {
+            Opened += (_, _) => Services.WindowScreenFit.FitInitialSize(this, 1160, 680, 900, 540);
+        }
     }
 
     public MainWindow(MainViewModel viewModel) : this()

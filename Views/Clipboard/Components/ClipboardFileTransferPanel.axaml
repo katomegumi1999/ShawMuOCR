@@ -20,12 +20,12 @@
                 <!-- 标题与刷新按钮 -->
                 <DockPanel Grid.Row="0" LastChildFill="True">
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <TextBlock Text="📤" FontSize="14" VerticalAlignment="Center" />
-                        <TextBlock Text="发送文件到对端设备" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
+                        <TextBlock Text="📤" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
+                        <TextBlock Text="发送文件到对端设备" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13_5}" VerticalAlignment="Center" />
                     </StackPanel>
                     <Button DockPanel.Dock="Right" Classes="subtle" Padding="6,2" HorizontalAlignment="Right"
                             Command="{Binding ScanPeersCommand}" ToolTip.Tip="刷新在线设备">
-                        <TextBlock Text="🔄 刷新设备" FontSize="10.5" />
+                        <TextBlock Text="🔄 刷新设备" FontSize="{DynamicResource UiFontSize10_5}" />
                     </Button>
                 </DockPanel>
 
@@ -42,7 +42,7 @@
                                 <!-- 空设备提示 -->
                                 <TextBlock Text="暂未发现设备，可点击右上角刷新或在下方手动输入"
                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                           FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
+                                           FontSize="{DynamicResource UiFontSize11}" TextWrapping="Wrap" TextAlignment="Center"
                                            Margin="10" VerticalAlignment="Center"
                                            IsVisible="{Binding !AvailableTransferTargets.Count}" />
 
@@ -58,19 +58,19 @@
                                                       Margin="0,1" Padding="6,4">
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                        <TextBlock Text="💻" FontSize="12" VerticalAlignment="Center" />
-                                                        <TextBlock Text="{Binding DeviceName}" FontWeight="SemiBold" FontSize="11.5"
+                                                        <TextBlock Text="💻" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding DeviceName}" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize11_5}"
                                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="150" />
-                                                        <TextBlock Text="{Binding Endpoint}" FontSize="10"
+                                                        <TextBlock Text="{Binding Endpoint}" FontSize="{DynamicResource UiFontSize10}"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="110" />
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                                         <Border Background="#10B981" CornerRadius="3" Padding="4,1" IsVisible="{Binding IsOnline}">
-                                                            <TextBlock Text="在线" Foreground="White" FontSize="9" FontWeight="SemiBold" />
+                                                            <TextBlock Text="在线" Foreground="White" FontSize="{DynamicResource UiFontSize9}" FontWeight="SemiBold" />
                                                         </Border>
                                                         <Border Background="#20007ACC" CornerRadius="3" Padding="4,1" IsVisible="{Binding IsPaired}">
-                                                            <TextBlock Text="已配对" FontSize="9" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                            <TextBlock Text="已配对" FontSize="{DynamicResource UiFontSize9}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                                         </Border>
                                                     </StackPanel>
                                                 </Grid>
@@ -84,7 +84,7 @@
 
                     <!-- 手动输入 IP:Port 备用 -->
                     <TextBox Text="{Binding ManualTargetEndpoint, Mode=TwoWay}"
-                             PlaceholderText="或手动输入目标 IP:42424" FontSize="11" Margin="0,2,0,0" />
+                             PlaceholderText="或手动输入目标 IP:42424" FontSize="{DynamicResource UiFontSize11}" Margin="0,2,0,0" />
                 </StackPanel>
 
                 <!-- 操作与输出目录配置区 (选择文件 / 立即发送 / 复合输出目录) -->
@@ -96,8 +96,8 @@
                                 Padding="10,8" Command="{Binding PickSendFileCommand}"
                                 ToolTip.Tip="从本地选择一个或多个文件加入传输队列">
                             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <TextBlock Text="📁" FontSize="13" />
-                                <TextBlock Text="选择文件..." FontSize="12" FontWeight="SemiBold" />
+                                <TextBlock Text="📁" FontSize="{DynamicResource UiFontSize13}" />
+                                <TextBlock Text="选择文件..." FontSize="{DynamicResource UiFontSize12}" FontWeight="SemiBold" />
                             </StackPanel>
                         </Button>
 
@@ -107,9 +107,9 @@
                                 IsEnabled="{Binding !IsSendingFile}"
                                 ToolTip.Tip="向所有勾选的设备立即发送队列中的待发送文件">
                             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <TextBlock Text="🚀" FontSize="13" />
-                                <TextBlock Text="立即发送" FontSize="12" FontWeight="Bold" IsVisible="{Binding !IsSendingFile}" />
-                                <TextBlock Text="发送中..." FontSize="12" FontWeight="Bold" IsVisible="{Binding IsSendingFile}" />
+                                <TextBlock Text="🚀" FontSize="{DynamicResource UiFontSize13}" />
+                                <TextBlock Text="立即发送" FontSize="{DynamicResource UiFontSize12}" FontWeight="Bold" IsVisible="{Binding !IsSendingFile}" />
+                                <TextBlock Text="发送中..." FontSize="{DynamicResource UiFontSize12}" FontWeight="Bold" IsVisible="{Binding IsSendingFile}" />
                             </StackPanel>
                         </Button>
                     </Grid>
@@ -125,14 +125,14 @@
                                     Padding="8,5" CornerRadius="4,0,0,4" Classes="subtle"
                                     ToolTip.Tip="点击选择文件接收/输出目录">
                                 <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                                    <TextBlock Text="📂" FontSize="12" />
-                                    <TextBlock Text="输出目录" FontSize="11" FontWeight="SemiBold" />
+                                    <TextBlock Text="📂" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBlock Text="输出目录" FontSize="{DynamicResource UiFontSize11}" FontWeight="SemiBold" />
                                 </StackPanel>
                             </Button>
 
                             <TextBox Grid.Column="1"
                                      Text="{Binding FileSaveDirectory, Mode=TwoWay}"
-                                     FontSize="11"
+                                     FontSize="{DynamicResource UiFontSize11}"
                                      BorderThickness="0"
                                      Background="Transparent"
                                      VerticalAlignment="Center"
@@ -141,7 +141,7 @@
                                     <Button Command="{Binding OpenSaveDirectoryCommand}"
                                             Classes="subtle" Padding="6,2" Margin="0,0,2,0"
                                             ToolTip.Tip="在资源管理器中打开该目录">
-                                        <TextBlock Text="打开" FontSize="10" />
+                                        <TextBlock Text="打开" FontSize="{DynamicResource UiFontSize10}" />
                                     </Button>
                                 </TextBox.InnerRightContent>
                             </TextBox>
@@ -153,13 +153,13 @@
                 <Grid Grid.Row="3" RowDefinitions="Auto,*" RowSpacing="6" MinHeight="0" ClipToBounds="True">
                     <DockPanel Grid.Row="0" LastChildFill="True">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="📋" FontSize="12" VerticalAlignment="Center" />
-                            <TextBlock Text="传输与操作日志" FontWeight="Medium" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="📋" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                            <TextBlock Text="传输与操作日志" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                         </StackPanel>
                         <Button DockPanel.Dock="Right" Classes="subtle" Padding="5,2"
                                 Command="{Binding ClearTransferLogCommand}"
                                 ToolTip.Tip="清空日志信息">
-                            <TextBlock Text="清空" FontSize="10.5" />
+                            <TextBlock Text="清空" FontSize="{DynamicResource UiFontSize10_5}" />
                         </Button>
                     </DockPanel>
 
@@ -179,7 +179,7 @@
                                  BorderThickness="0"
                                  Background="Transparent"
                                  FontFamily="Consolas, Cascadia Code, Courier New, monospace"
-                                 FontSize="10.5"
+                                 FontSize="{DynamicResource UiFontSize10_5}"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  VerticalAlignment="Stretch"
@@ -201,27 +201,27 @@
                 <!-- 列表头部 -->
                 <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="True">
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock Text="📊 传输任务列表" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                        <TextBlock Text="📊 传输任务列表" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
                         <Border Background="{DynamicResource AccentFillColorDefaultBrush}"
                                 CornerRadius="8" Padding="6,1" VerticalAlignment="Center"
                                 IsVisible="{Binding ActiveTransferCount}">
-                            <TextBlock Text="{Binding ActiveTransferCount, StringFormat='{}传输中 {0}'}" FontSize="10.5" Foreground="White" FontWeight="Bold" />
+                            <TextBlock Text="{Binding ActiveTransferCount, StringFormat='{}传输中 {0}'}" FontSize="{DynamicResource UiFontSize10_5}" Foreground="White" FontWeight="Bold" />
                         </Border>
                     </StackPanel>
 
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
                                     ToolTip.Tip="{Binding FileSaveDirectory, StringFormat='当前文件接收目录: {0}'}">
-                            <TextBlock Text="接收目录:" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding FileSaveDirectory}" FontSize="11" FontWeight="Medium" MaxWidth="160" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Text="接收目录:" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding FileSaveDirectory}" FontSize="{DynamicResource UiFontSize11}" FontWeight="Medium" MaxWidth="160" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         </StackPanel>
                         <Button Command="{Binding OpenSaveDirectoryCommand}" Padding="8,4" ToolTip.Tip="在资源管理器中打开保存文件夹">
-                            <TextBlock Text="📂 打开目录" FontSize="11" />
+                            <TextBlock Text="📂 打开目录" FontSize="{DynamicResource UiFontSize11}" />
                         </Button>
                         <Button Classes="subtle" Padding="8,4"
                                 Command="{Binding ClearCompletedTransfersCommand}"
                                 ToolTip.Tip="清理已完成、失败或取消的历史传输任务">
-                            <TextBlock Text="🗑 清理已完成" FontSize="11" />
+                            <TextBlock Text="🗑 清理已完成" FontSize="{DynamicResource UiFontSize11}" />
                         </Button>
                     </StackPanel>
                 </DockPanel>
@@ -233,11 +233,11 @@
                         <Border IsVisible="{Binding !FileTransfers.Count}"
                                 Padding="20" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <StackPanel Spacing="10" HorizontalAlignment="Center">
-                                <TextBlock Text="📂" FontSize="36" HorizontalAlignment="Center" />
-                                <TextBlock Text="暂无文件传输任务" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" />
+                                <TextBlock Text="📂" FontSize="{DynamicResource UiFontSize36}" HorizontalAlignment="Center" />
+                                <TextBlock Text="暂无文件传输任务" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" HorizontalAlignment="Center" />
                                 <TextBlock Text="可直接将文件拖拽到此窗口添加发送队列，&#x0a;或点击左侧「选择文件...」添加到传输任务列表。"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" />
+                                           FontSize="{DynamicResource UiFontSize11_5}" TextAlignment="Center" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
 
@@ -254,10 +254,10 @@
                                             <DockPanel Grid.Row="0" LastChildFill="True">
                                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                                     <Border Background="{Binding DirectionColor}" CornerRadius="4" Padding="6,2">
-                                                        <TextBlock Text="{Binding DirectionBadge}" Foreground="White" FontSize="11" FontWeight="Bold" />
+                                                        <TextBlock Text="{Binding DirectionBadge}" Foreground="White" FontSize="{DynamicResource UiFontSize11}" FontWeight="Bold" />
                                                     </Border>
-                                                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" MaxWidth="300" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding PeerName, StringFormat='{}对端: {0}'}" FontSize="11"
+                                                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" TextTrimming="CharacterEllipsis" MaxWidth="300" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding PeerName, StringFormat='{}对端: {0}'}" FontSize="{DynamicResource UiFontSize11}"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                                 </StackPanel>
 
@@ -268,7 +268,7 @@
                                                             CommandParameter="{Binding}"
                                                             IsVisible="{Binding CanRemove}"
                                                             ToolTip.Tip="从任务列表中移除此项">
-                                                        <TextBlock Text="✕ 移除" FontSize="11" Foreground="#EF4444" />
+                                                        <TextBlock Text="✕ 移除" FontSize="{DynamicResource UiFontSize11}" Foreground="#EF4444" />
                                                     </Button>
 
                                                     <Button Classes="subtle" Padding="6,3" CornerRadius="4"
@@ -276,7 +276,7 @@
                                                             CommandParameter="{Binding}"
                                                             IsVisible="{Binding CanCancel}"
                                                             ToolTip.Tip="取消正在进行的传输">
-                                                        <TextBlock Text="✕ 取消" FontSize="11" Foreground="#EF4444" />
+                                                        <TextBlock Text="✕ 取消" FontSize="{DynamicResource UiFontSize11}" Foreground="#EF4444" />
                                                     </Button>
 
                                                     <Button Classes="subtle" Padding="6,3" CornerRadius="4"
@@ -284,7 +284,7 @@
                                                             CommandParameter="{Binding}"
                                                             IsVisible="{Binding CanOpenFolder}"
                                                             ToolTip.Tip="在资源管理器中打开所在文件夹">
-                                                        <TextBlock Text="📂 打开文件夹" FontSize="11" />
+                                                        <TextBlock Text="📂 打开文件夹" FontSize="{DynamicResource UiFontSize11}" />
                                                     </Button>
 
                                                     <Button Classes="accent" Padding="8,3" CornerRadius="4"
@@ -292,7 +292,7 @@
                                                             CommandParameter="{Binding}"
                                                             IsVisible="{Binding CanOpenFile}"
                                                             ToolTip.Tip="打开文件">
-                                                        <TextBlock Text="打开文件" FontSize="11" />
+                                                        <TextBlock Text="打开文件" FontSize="{DynamicResource UiFontSize11}" />
                                                     </Button>
                                                 </StackPanel>
                                             </DockPanel>
@@ -305,17 +305,17 @@
                                             <!-- 第三行：传输速率 + 已传输大小 + 预计剩余时间 + 状态文字 -->
                                             <DockPanel Grid.Row="2" LastChildFill="True">
                                                 <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding FormattedPercent}" FontWeight="Bold" FontSize="11.5" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding FormattedSpeed, StringFormat='{}⚡ {0}'}" FontSize="11"
+                                                    <TextBlock Text="{Binding FormattedPercent}" FontWeight="Bold" FontSize="{DynamicResource UiFontSize11_5}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding FormattedSpeed, StringFormat='{}⚡ {0}'}" FontSize="{DynamicResource UiFontSize11}"
                                                                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding FormattedSize}" FontSize="11"
+                                                    <TextBlock Text="{Binding FormattedSize}" FontSize="{DynamicResource UiFontSize11}"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding FormattedRemainingTime}" FontSize="11"
+                                                    <TextBlock Text="{Binding FormattedRemainingTime}" FontSize="{DynamicResource UiFontSize11}"
                                                                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"
                                                                IsVisible="{Binding !!FormattedRemainingTime.Length}" />
                                                 </StackPanel>
 
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="11"
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" FontSize="{DynamicResource UiFontSize11}"
                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                             </DockPanel>
                                         </Grid>

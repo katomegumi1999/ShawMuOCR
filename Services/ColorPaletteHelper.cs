@@ -10,7 +10,8 @@ public static class ColorPaletteHelper
 {
     public static readonly IReadOnlyList<ColorPaletteItem> StandardPresets = new ColorPaletteItem[]
     {
-        new("默认浅灰", "#F3F4F6", "#F3F4F6", "默认柔和微浅灰底色 (#F3F4F6)"),
+        new("跟随系统", null, "Transparent", "不自定义，自动跟随系统深浅色"),
+        new("浅灰", "#F3F4F6", "#F3F4F6", "柔和微浅灰 (#F3F4F6)"),
         new("纯白", "#FFFFFF", "#FFFFFF", "高对比度纯白"),
         new("雅白", "#F8FAFC", "#F8FAFC", "柔和纯净雅白"),
         new("雾灰", "#E2E8F0", "#E2E8F0", "优雅低调雾灰"),

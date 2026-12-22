@@ -1293,6 +1293,11 @@ public partial class ScreenshotEditorControl : UserControl
                 DrawingOverlayCanvas.Width = finalCanvasW;
                 DrawingOverlayCanvas.Height = finalCanvasH;
             }
+            if (SkiaPreviewControl != null)
+            {
+                SkiaPreviewControl.Width = finalCanvasW;
+                SkiaPreviewControl.Height = finalCanvasH;
+            }
 
             if (recenter)
             {
@@ -1326,6 +1331,11 @@ public partial class ScreenshotEditorControl : UserControl
         {
             DrawingOverlayCanvas.Width = canvasW;
             DrawingOverlayCanvas.Height = canvasH;
+        }
+        if (SkiaPreviewControl != null)
+        {
+            SkiaPreviewControl.Width = canvasW;
+            SkiaPreviewControl.Height = canvasH;
         }
 
         if (_currentTool == EditorTool.Crop && _activeCropHandle != CropHandle.None)
@@ -1589,7 +1599,7 @@ public partial class ScreenshotEditorControl : UserControl
                 {
                     DrawingOverlayCanvas.Children.Remove(s);
                 }
-                _previewControl = null;
+                ClearSkiaPreview();
             }
             if (UndoBtn != null) UndoBtn.IsEnabled = false;
             return;
@@ -1636,7 +1646,7 @@ public partial class ScreenshotEditorControl : UserControl
             {
                 DrawingOverlayCanvas.Children.Remove(s);
             }
-            _previewControl = null;
+            ClearSkiaPreview();
         }
 
         UpdateSelectionHighlight();

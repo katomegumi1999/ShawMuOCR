@@ -82,7 +82,7 @@ ShawMuOCR/
   - **GPU 选择器显隐规则与反射调用保护铁律**：
     1. **显隐规则**：`SettingsViewModel.ShowGpuDeviceSelector` 在纯 `CPU` 模式下必须隐藏（`false`）；在 `GPU` 模式下当检测到物理显卡时显示（`true`）；在 `Auto` 模式下仅当 `PaddleOcrV6Engine.ProbeBackendInfo().AutoSelectsGpu == true` 时显示。
     2. **反射与 Vulkan 设备生命周期保护**：`PaddleOcrV6Engine.SetSelectedGpuIndex` 必须提前校验 `deviceIndex` 合法性（越界或不在已枚举物理设备列表中直接安全 `return`），内层反射调用 `VkDevice.Create` 与后端构造必须包裹 `try-catch` 兜底；切换显卡时新建后端实例并接管 `VkBackend.s_default` 与 `OcrSessionFactory` 的 Lazy 缓存，旧 `VkDevice` 严禁直接 `Dispose`（否则旧 `PaddleOcrAll` 仍持有 `VkBuffer`/`VkPipeline` 时会触发 `0xC0000005` 原生闪退）；`SettingsViewModel.OnSelectedGpuIndexChanged` 同样必须包裹 `try-catch` 并通过 `StatusMessage` 反馈异常。
-    3. **版本迁移坑**：`Sdcb.SimdPaddleOCR 2.2.0` 将 Vulkan 内部类型从 `Sdcb.SimdPaddleOCR.Backends.Vulkan.GpuBackend/VkDevice` 迁移到 `Sdcb.SimdOnnx.Backends.Vulkan.VkBackend/VkDevice`，且 Auto 判定阈值由 `SubgroupMin≥32` 改为 `CoopMat16 || SubgroupMin≥64`；升级依赖时若不同步反射类型名，会出现“检测不到 GPU、Auto 静默回落 CPU”的假故障。
+    3. **版本迁移坑**：`Sdcb.SimdPaddleOCR 2.2.0` 将 Vulkan 内部类型从 `Sdcb.SimdPaddleOCR.Backends.Vulkan.GpuBackend/VkDevice` 迁移到 `Sdcb.SimdOnnx.Backends.Vulkan.VkBackend/VkDevice`；升级依赖时若不同步反射类型名，会出现“检测不到 GPU、Auto 静默回落 CPU”的假故障。库内 2.2.0 的 Auto 判定为 `CoopMat16 || SubgroupMin>=64`，本项目产品策略仍为 `SubgroupMin>=32`：`ProbeBackendInfo` 按 ≥32 报告可用性，`PaddleOcrV6Engine` 构造时对 Auto 且探测可用的情况显式传入 `OcrBackend.Vulkan`，以覆盖 Wave32（RDNA1/2、NVIDIA 老卡）设备。
   - 位图直通必须保持“零拷贝直通”（Zero-Copy Pixel Direct Pass），截图像素直接写入引擎，严禁二次缓冲复制。
 
 ### 3.5 Native AOT 裁剪安全性
@@ -352,8 +352,8 @@ Release AOT 实测（本机，含自定义背景图）：
 
 2. **随动浮窗（选区翻译 / OCR）背景不得透明**：`TranslateFloatingWindow` 的窗口本身是
    `Background="Transparent"`，实色底由 `FloatingWindowBackground` 资源提供。未自定义时必须回落
-   `ThemeDefaults.FloatingWindowBackgroundHex`（默认浅灰 `#F3F3F3`），**不能清空资源** ——
-   一清空整个浮窗就完全透明，桌面内容直接透上来、文字糊在背景上。
+   `ThemeDefaults.GetDefaultFloatingWindowBackgroundHex(...)`（浅色 `#F3F3F3` / 深色 `#1F1F1F`），
+   **不能清空资源** —— 一清空整个浮窗就完全透明，桌面内容直接透上来、文字糊在背景上。
    守卫测试：`ThemeViewModel_FloatingWindowBackground_DefaultsToOpaqueGrey`、
    `RecordingStartUiPolicyTests`。
 

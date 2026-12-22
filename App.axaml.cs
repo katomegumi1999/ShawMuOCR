@@ -198,7 +198,11 @@ public partial class App : Application
                     PrewarmTextShaping();
                     // 硬件编码器探测会让驱动枚举一次（实测 100–430 ms），必须离开 UI 线程。
                     // 预热后录屏页的选项文案与录制启动的候选过滤都只读缓存。
-                    Task.Run(RecordingService.WarmHardwareProbe);
+                    // 自检使用主屏物理分辨率，尽量贴近真实录制分辨率。
+                    var probeScreen = _mainWindow.Screens.Primary;
+                    int probeW = probeScreen != null && probeScreen.Bounds.Width > 0 ? probeScreen.Bounds.Width : 1920;
+                    int probeH = probeScreen != null && probeScreen.Bounds.Height > 0 ? probeScreen.Bounds.Height : 1080;
+                    Task.Run(() => RecordingService.WarmHardwareProbe(probeW, probeH));
                     _coordinator?.PreloadEngineInBackground("程序启动");
                 }, DispatcherPriority.Background);
             }
@@ -214,7 +218,11 @@ public partial class App : Application
                     PrewarmTextShaping();
                     // 硬件编码器探测会让驱动枚举一次（实测 100–430 ms），必须离开 UI 线程。
                     // 预热后录屏页的选项文案与录制启动的候选过滤都只读缓存。
-                    Task.Run(RecordingService.WarmHardwareProbe);
+                    // 自检使用主屏物理分辨率，尽量贴近真实录制分辨率。
+                    var probeScreen = _mainWindow.Screens.Primary;
+                    int probeW = probeScreen != null && probeScreen.Bounds.Width > 0 ? probeScreen.Bounds.Width : 1920;
+                    int probeH = probeScreen != null && probeScreen.Bounds.Height > 0 ? probeScreen.Bounds.Height : 1080;
+                    Task.Run(() => RecordingService.WarmHardwareProbe(probeW, probeH));
                     _coordinator?.PreloadEngineInBackground("程序启动");
                 }, DispatcherPriority.Background);
             }

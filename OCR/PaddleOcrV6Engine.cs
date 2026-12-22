@@ -31,9 +31,9 @@ public sealed record OcrBackendProbeInfo(
         : AutoSelectsGpu
             ? (SupportsCoopMatrix
                 ? "支持硬件协作矩阵 (CoopMatrix)"
-                : $"支持 Wave{SubgroupMin} 子群并行 (SubgroupMin={SubgroupMin}≥64)")
+                : $"支持 Wave{SubgroupMin} 子群并行 (SubgroupMin={SubgroupMin}≥32)")
             : (HasVulkanDevice && !string.IsNullOrWhiteSpace(GpuDeviceName)
-                ? $"核显 {GpuDeviceName} 无协作矩阵且 SubgroupMin={SubgroupMin}<64，已自动优选 CPU（如需强制使用可切换至 GPU 加速或手动指定显卡）"
+                ? $"核显 {GpuDeviceName} 无协作矩阵且 SubgroupMin={SubgroupMin}<32，已自动优选 CPU（如需强制使用可切换至 GPU 加速或手动指定显卡）"
                 : "未检测到满足条件的 Vulkan GPU，已自动优选 CPU");
 }
 
@@ -70,6 +70,7 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
     private static readonly object s_probeLock = new();
     private readonly PaddleOcrAll _ocr;
     private readonly IOcrTextSorter _sorter;
+    private readonly int _maxSideLen;
     private bool _disposed;
 
     static PaddleOcrV6Engine()
@@ -97,6 +98,7 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
     {
         ModelName = modelName;
         _sorter = sorter ?? new DefaultOcrTextSorter();
+        _maxSideLen = maxSideLen > 0 ? maxSideLen : 1280;
         SelectedGpuIndex = selectedGpuIndex;
 
         var backend = ParseOcrBackend(ocrBackend);
@@ -120,12 +122,21 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
             }
         }
 
-        // 若用户显式指定了物理显卡索引 (selectedGpuIndex >= 0) 且处于 Auto 模式，则启用 Vulkan 以确保使用所选显卡
-        var effectiveBackend = (backend == OcrBackend.Auto && selectedGpuIndex >= 0 && s_currentSelectedGpuIndex >= 0)
-            ? OcrBackend.Vulkan
-            : backend;
+        // Auto 模式下按产品策略解析实际后端：
+        // 1) 手动指定了物理显卡且绑定成功 → 强制 Vulkan；
+        // 2) 否则只要探测到可用 GPU（协作矩阵或 SubgroupMin>=32）→ 强制 Vulkan。
+        // 2.2.0 库内 Auto 只认 CoopMat16 或 SubgroupMin>=64，这里显式抬到 Vulkan 以覆盖 Wave32 设备。
+        var effectiveBackend = backend;
+        if (backend == OcrBackend.Auto)
+        {
+            bool hasBoundManualGpu = selectedGpuIndex >= 0 && s_currentSelectedGpuIndex >= 0;
+            if (hasBoundManualGpu || ProbeBackendInfo().AutoSelectsGpu)
+            {
+                effectiveBackend = OcrBackend.Vulkan;
+            }
+        }
 
-        var options = CreatePaddleOcrOptions(enableAngle, maxSideLen, effectiveBackend);
+        var options = CreatePaddleOcrOptions(enableAngle, _maxSideLen, effectiveBackend);
 
         string detPath;
         string recPath;
@@ -308,9 +319,9 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
                             subgroupMin = devType.GetField("SubgroupMin", instanceFlags)?.GetValue(vkDevice) is uint sg ? sg : 0u;
                         }
 
-                        // 与 Sdcb.SimdPaddleOCR 2.2.0 的 Auto 决策保持一致：
-                        // 手动指定显卡时会强制走 Vulkan；Auto 则要求协作矩阵或 SubgroupMin>=64。
-                        bool autoSelectsGpu = s_currentSelectedGpuIndex >= 0 || coopMatrix || subgroupMin >= 64;
+                        // 产品策略：Auto 下把 SubgroupMin>=32（含 Wave32 的 RDNA1/2 与 NVIDIA 老卡）也视为可用 GPU。
+                        // 由于 2.2.0 库内 Auto 只认 CoopMat16 或 SubgroupMin>=64，构造引擎时会据此强制切换 Vulkan。
+                        bool autoSelectsGpu = s_currentSelectedGpuIndex >= 0 || coopMatrix || subgroupMin >= 32;
 
                         s_cachedProbeInfo = new OcrBackendProbeInfo(
                             AutoSelectsGpu: autoSelectsGpu,
@@ -861,20 +872,51 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
 
             int width = workingBitmap.Width;
             int height = workingBitmap.Height;
-            PaddleOcrResult rawResult;
+            List<OcrTextBlock> blocks;
             try
             {
                 var pixelFormat = workingBitmap.ColorType == SKColorType.Rgba8888
                     ? ImagePixelFormat.Rgba32
                     : ImagePixelFormat.Bgra32;
 
+                // 超长/超宽图先切片：检测器会把整图长边压到 MaxSideLen，10000px 高或 20000px 宽的截图
+                // 缩完后正文只剩 1~2px，DB 检测无法出框。切片后每块接近方形，文字保持可检大小，
+                // 再把各块检测框按切片偏移拼回原图。
+                var tiles = OcrVerticalSlicer.PlanTiles(width, height, _maxSideLen);
+                if (tiles.Count > 1)
+                {
+                    Debug.WriteLine($"[PaddleOcrV6Engine] 超长/超宽图切片识别: {width}x{height} → {tiles.Count} 块");
+                }
+
                 // 在后台线程调度纯 C# SIMD 推理，确保绝对不阻塞 UI 线程
                 // 在工作线程栈上直接获取原生连续像素 Span，零中间内存分配与零拷贝！
-                rawResult = await Task.Run(() =>
+                blocks = await Task.Run(() =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var pixelSpan = workingBitmap.GetPixelSpan();
-                    return _ocr.Run(pixelSpan, width, height, format: pixelFormat);
+
+                    if (tiles.Count <= 1)
+                    {
+                        var pixelSpan = workingBitmap.GetPixelSpan();
+                        var raw = _ocr.Run(pixelSpan, width, height, format: pixelFormat);
+                        return ConvertLinesToBlocks(raw, width, height);
+                    }
+
+                    var tileResults = new List<OcrVerticalSlicer.TileResult>(tiles.Count);
+                    foreach (var tile in tiles)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        using var tileBitmap = CopyRegion(workingBitmap, tile.Left, tile.Top, tile.Width, tile.Height);
+                        var raw = _ocr.Run(
+                            tileBitmap.GetPixelSpan(),
+                            tileBitmap.Width,
+                            tileBitmap.Height,
+                            format: pixelFormat);
+                        tileResults.Add(new OcrVerticalSlicer.TileResult(
+                            tile,
+                            ConvertLinesToBlocks(raw, tileBitmap.Width, tileBitmap.Height)));
+                    }
+
+                    return OcrVerticalSlicer.MergeTiles(tileResults, width, height);
                 }, cancellationToken);
             }
             finally
@@ -887,46 +929,9 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
 
             sw.Stop();
 
-            if (rawResult.Lines == null || rawResult.Lines.Length == 0)
+            if (blocks.Count == 0)
             {
                 return CoreOcrResult.Empty(sw.Elapsed);
-            }
-
-            var blocks = new List<OcrTextBlock>(rawResult.Lines.Length);
-            foreach (var line in rawResult.Lines)
-            {
-                if (string.IsNullOrWhiteSpace(line.Text))
-                {
-                    continue;
-                }
-
-                var box = line.Box;
-                var boxPoints = new SKPointI[]
-                {
-                    new((int)Math.Round(box.X1), (int)Math.Round(box.Y1)),
-                    new((int)Math.Round(box.X2), (int)Math.Round(box.Y2)),
-                    new((int)Math.Round(box.X3), (int)Math.Round(box.Y3)),
-                    new((int)Math.Round(box.X4), (int)Math.Round(box.Y4)),
-                };
-
-                int minX = (int)Math.Min(Math.Min(box.X1, box.X2), Math.Min(box.X3, box.X4));
-                int minY = (int)Math.Min(Math.Min(box.Y1, box.Y2), Math.Min(box.Y3, box.Y4));
-                int maxX = (int)Math.Max(Math.Max(box.X1, box.X2), Math.Max(box.X3, box.X4));
-                int maxY = (int)Math.Max(Math.Max(box.Y1, box.Y2), Math.Max(box.Y3, box.Y4));
-
-                var boundingBox = new SKRectI(
-                    Math.Clamp(minX, 0, width),
-                    Math.Clamp(minY, 0, height),
-                    Math.Clamp(maxX, 0, width),
-                    Math.Clamp(maxY, 0, height));
-
-                blocks.Add(new OcrTextBlock
-                {
-                    Text = line.Text,
-                    Confidence = line.RecognitionScore,
-                    BoundingBox = boundingBox,
-                    BoxPoints = boxPoints
-                });
             }
 
             // 按规划文档第十六节要求进行 Y-X 几何拓扑排序拼接
@@ -949,6 +954,68 @@ public sealed partial class PaddleOcrV6Engine : IOcrEngine
             sw.Stop();
             return CoreOcrResult.Failed(ex.Message, sw.Elapsed);
         }
+    }
+
+    private static List<OcrTextBlock> ConvertLinesToBlocks(PaddleOcrResult rawResult, int width, int height)
+    {
+        if (rawResult.Lines == null || rawResult.Lines.Length == 0)
+        {
+            return new List<OcrTextBlock>();
+        }
+
+        var blocks = new List<OcrTextBlock>(rawResult.Lines.Length);
+        foreach (var line in rawResult.Lines)
+        {
+            if (string.IsNullOrWhiteSpace(line.Text))
+            {
+                continue;
+            }
+
+            var box = line.Box;
+            var boxPoints = new SKPointI[]
+            {
+                new((int)Math.Round(box.X1), (int)Math.Round(box.Y1)),
+                new((int)Math.Round(box.X2), (int)Math.Round(box.Y2)),
+                new((int)Math.Round(box.X3), (int)Math.Round(box.Y3)),
+                new((int)Math.Round(box.X4), (int)Math.Round(box.Y4)),
+            };
+
+            int minX = (int)Math.Min(Math.Min(box.X1, box.X2), Math.Min(box.X3, box.X4));
+            int minY = (int)Math.Min(Math.Min(box.Y1, box.Y2), Math.Min(box.Y3, box.Y4));
+            int maxX = (int)Math.Max(Math.Max(box.X1, box.X2), Math.Max(box.X3, box.X4));
+            int maxY = (int)Math.Max(Math.Max(box.Y1, box.Y2), Math.Max(box.Y3, box.Y4));
+
+            blocks.Add(new OcrTextBlock
+            {
+                Text = line.Text,
+                Confidence = line.RecognitionScore,
+                BoundingBox = new SKRectI(
+                    Math.Clamp(minX, 0, width),
+                    Math.Clamp(minY, 0, height),
+                    Math.Clamp(maxX, 0, width),
+                    Math.Clamp(maxY, 0, height)),
+                BoxPoints = boxPoints
+            });
+        }
+
+        return blocks;
+    }
+
+    /// <summary>
+    /// 从大图中拷贝一块矩形切片。必须独立分配像素内存，不能共享母图的行跨度，
+    /// 否则母图释放后切片会变成悬垂引用。
+    /// </summary>
+    private static SKBitmap CopyRegion(SKBitmap source, int left, int top, int width, int height)
+    {
+        var info = new SKImageInfo(width, height, source.ColorType, source.AlphaType);
+        var tile = new SKBitmap(info);
+        using var canvas = new SKCanvas(tile);
+        canvas.DrawBitmap(
+            source,
+            new SKRectI(left, top, left + width, top + height),
+            new SKRect(0, 0, width, height),
+            SKSamplingOptions.Default);
+        return tile;
     }
 
     public async Task WarmupAsync(CancellationToken cancellationToken = default)

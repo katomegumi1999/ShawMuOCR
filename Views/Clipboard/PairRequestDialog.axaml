@@ -17,12 +17,12 @@
                 <Border Background="{DynamicResource AccentFillColorTertiaryBrush}"
                         CornerRadius="8" Width="38" Height="38"
                         VerticalAlignment="Center">
-                    <TextBlock Text="🔗" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Text="🔗" FontSize="{DynamicResource UiFontSize18}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="局域网设备配对请求" FontWeight="SemiBold" FontSize="15"
+                    <TextBlock Text="局域网设备配对请求" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize15}"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock x:Name="DeviceInfoTextBlock" Text="设备: 正在获取..." FontSize="11.5"
+                    <TextBlock x:Name="DeviceInfoTextBlock" Text="设备: 正在获取..." FontSize="{DynamicResource UiFontSize11_5}"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </StackPanel>
@@ -32,14 +32,14 @@
             <!-- 提示信息 -->
             <StackPanel Spacing="8">
                 <TextBlock Text="发起方已生成 6 位配对码，请输入对方屏幕上显示的配对码以建立加密连接："
-                           FontSize="12"
+                           FontSize="{DynamicResource UiFontSize12}"
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
                 <!-- PIN 码输入框 -->
                 <TextBox x:Name="PinTextBox"
                          MaxLength="6"
-                         FontSize="22"
+                         FontSize="{DynamicResource UiFontSize22}"
                          FontWeight="Bold"
                          LetterSpacing="6"
                          TextAlignment="Center"
@@ -49,14 +49,14 @@
 
                 <!-- 错误提示 -->
                 <TextBlock x:Name="ErrorTextBlock"
-                           FontSize="11.5"
+                           FontSize="{DynamicResource UiFontSize11_5}"
                            Foreground="#EF4444"
                            TextWrapping="Wrap"
                            IsVisible="False" />
 
                 <!-- 成功提示 -->
                 <TextBlock x:Name="SuccessTextBlock"
-                           FontSize="11.5"
+                           FontSize="{DynamicResource UiFontSize11_5}"
                            Foreground="#10B981"
                            FontWeight="SemiBold"
                            TextWrapping="Wrap"
@@ -67,10 +67,10 @@
             <Grid ColumnDefinitions="*,*" Margin="0,4,0,0">
                 <Button x:Name="RejectButton" Grid.Column="0" Content="拒绝"
                         Margin="0,0,6,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Padding="0,8" FontSize="12.5" />
+                        Padding="0,8" FontSize="{DynamicResource UiFontSize12_5}" />
                 <Button x:Name="ConfirmButton" Grid.Column="1" Classes="accent" Content="确认配对"
                         Margin="6,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Padding="0,8" FontSize="12.5" FontWeight="SemiBold" />
+                        Padding="0,8" FontSize="{DynamicResource UiFontSize12_5}" FontWeight="SemiBold" />
             </Grid>
         </StackPanel>
     </Border>

@@ -12,6 +12,10 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        if (!Services.WindowScreenFit.FitInitialSize(this, 580, 660, 540, 500, centerInWorkingArea: false))
+        {
+            Opened += (_, _) => Services.WindowScreenFit.FitInitialSize(this, 580, 660, 540, 500, centerInWorkingArea: false);
+        }
         AddHandler(KeyDownEvent, OnTunnelKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 

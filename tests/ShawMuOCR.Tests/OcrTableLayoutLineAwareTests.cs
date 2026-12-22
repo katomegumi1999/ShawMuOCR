@@ -207,6 +207,64 @@ public class OcrTableLayoutLineAwareTests
     }
 
     [Fact]
+    public void TryBuild_SkewedGridWithDilatedBoxes_AssignsColumnsByCenter()
+    {
+        // 复现用户反馈：拍摄/扫描的坐标表，竖线倾斜（整列统计漏检），
+        // 且 DB 检测框膨胀后右列框的左边缘越过列边界（按「首次重叠」会把右列错塞进左列）。
+        string[] left = { "2355946.747", "2355901.841", "2355871.840", "2355859.435", "2355888.881", "2355892.811",
+                          "2355903.811", "2355957.936", "2355958.933", "2355943.458", "2355946.747" };
+        string[] right = { "37434551.484", "37434525.303", "37434538.247", "37434547.845", "37434567.692", "37434561.902",
+                           "37434540.502", "37434566.657", "37434564.848", "37434556.649", "37434551.484" };
+
+        var blocks = new List<OcrTextBlock>
+        {
+            Block("X", 65, 11, 31, 33),
+            Block("Y", 213, 15, 27, 31)
+        };
+        for (int i = 0; i < left.Length; i++)
+        {
+            int top = 51 + i * 42;
+            // 左列框右边缘到 147 附近，右列框左边缘在 134~148 间漂移（与分隔线重叠）
+            blocks.Add(Block(left[i], i < 3 ? 9 : 0, top, i < 3 ? 138 : 135, 34));
+            blocks.Add(Block(right[i], 148 - Math.Min(i * 2, 14), top + 3, 150, 33));
+        }
+
+        using var bitmap = new SKBitmap(303, 512);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.White);
+            using var paint = new SKPaint
+            {
+                Color = SKColors.Black,
+                StrokeWidth = 2,
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke
+            };
+            canvas.DrawLine(6, 0, 0, 511, paint);
+            canvas.DrawLine(152, 0, 136, 511, paint);
+            canvas.DrawLine(298, 0, 283, 511, paint);
+            for (int y = 0; y < 512; y += 43)
+            {
+                canvas.DrawLine(0, y, 302, y, paint);
+            }
+        }
+
+        var layout = OcrTableLayoutBuilder.TryBuild(blocks, bitmap, out string? reason);
+        _output.WriteLine(reason);
+
+        Assert.NotNull(layout);
+        Assert.Equal(12, layout!.RowCount);
+        Assert.Equal(2, layout.ColumnCount);
+        Assert.Equal("X", layout.Rows[0][0]);
+        Assert.Equal("Y", layout.Rows[0][1]);
+        for (int i = 0; i < left.Length; i++)
+        {
+            Assert.Equal(left[i], layout.Rows[i + 1][0]);
+            Assert.Equal(right[i], layout.Rows[i + 1][1]);
+        }
+    }
+
+    [Fact]
     public void TryBuildWithColumns_MatchesBitmapOverload()
     {
         // 并行化改造的前提：由调用方预先算好列区间传进来，结果必须与内部自行检测完全一致。

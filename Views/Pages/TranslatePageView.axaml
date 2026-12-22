@@ -18,8 +18,8 @@
                             Padding="12,6"
                             ToolTip.Tip="屏幕选区截屏并弹出随动翻译浮窗">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Classes="emoji" Text="✂️" FontSize="13" VerticalAlignment="Center" />
-                            <TextBlock Text="选区翻译" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Classes="emoji" Text="✂️" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
+                            <TextBlock Text="选区翻译" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
@@ -29,8 +29,8 @@
                             IsEnabled="{Binding !IsTranslating}"
                             ToolTip.Tip="发送当前文本进行翻译">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Classes="emoji" Text="🌐" FontSize="13" VerticalAlignment="Center" />
-                            <TextBlock Text="立即翻译" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Classes="emoji" Text="🌐" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
+                            <TextBlock Text="立即翻译" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -39,14 +39,14 @@
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <!-- 翻译服务商 -->
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <TextBlock Text="接口:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Text="接口:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                         <ComboBox ItemsSource="{Binding AvailableProviders}"
                                   SelectedItem="{Binding SelectedProviderItem}"
                                   Width="110"
                                   VerticalAlignment="Center">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding DisplayName}" FontSize="12" />
+                                    <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource UiFontSize12}" />
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
@@ -61,7 +61,7 @@
                               VerticalAlignment="Center">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding DisplayName}" FontSize="12" />
+                                <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource UiFontSize12}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -72,7 +72,7 @@
                             Width="30" Height="30"
                             Padding="0"
                             ToolTip.Tip="互换源语言与目标语言">
-                        <TextBlock Text="⇄" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock Text="⇄" FontSize="{DynamicResource UiFontSize14}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Button>
 
                     <!-- 目标语言 -->
@@ -82,7 +82,7 @@
                               VerticalAlignment="Center">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding DisplayName}" FontSize="12" />
+                                <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource UiFontSize12}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -98,8 +98,8 @@
                 CornerRadius="6">
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Text="📊 额度保护:" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding QuotaSummaryText}" FontSize="11" VerticalAlignment="Center" />
+                    <TextBlock Text="📊 额度保护:" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding QuotaSummaryText}" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <ProgressBar Grid.Column="1"
@@ -110,8 +110,8 @@
                              VerticalAlignment="Center" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ElapsedText}" FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding ElapsedText}" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -129,9 +129,9 @@
                     <!-- 原文标题与辅助工具 -->
                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="输入原文" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="输入原文" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding SourceCharCount, StringFormat='({0} 字符)'}"
-                                       FontSize="11"
+                                       FontSize="{DynamicResource UiFontSize11}"
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
@@ -141,12 +141,12 @@
                                     Command="{Binding PasteSourceCommand}"
                                     Classes="subtle"
                                     Padding="6,3"
-                                    FontSize="11" />
+                                    FontSize="{DynamicResource UiFontSize11}" />
                             <Button Content="清空"
                                     Command="{Binding ClearSourceCommand}"
                                     Classes="subtle"
                                     Padding="6,3"
-                                    FontSize="11" />
+                                    FontSize="{DynamicResource UiFontSize11}" />
                         </StackPanel>
                     </DockPanel>
 
@@ -156,7 +156,7 @@
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
                              PlaceholderText="在此处输入待翻译的文本，或直接在上方点击【选区翻译】/ 按 Alt+T 框选屏幕..."
-                             FontSize="13"
+                             FontSize="{DynamicResource UiFontSize13}"
                              LineHeight="20"
                              BorderThickness="0"
                              Background="Transparent" />
@@ -176,9 +176,9 @@
                     <!-- 译文标题与辅助工具 -->
                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="翻译结果" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="翻译结果" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding ResultCharCount, StringFormat='({0} 字符)'}"
-                                       FontSize="11"
+                                       FontSize="{DynamicResource UiFontSize11}"
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
@@ -188,7 +188,7 @@
                                 Command="{Binding CopyResultCommand}"
                                 Classes="accent"
                                 Padding="8,4"
-                                FontSize="11"
+                                FontSize="{DynamicResource UiFontSize11}"
                                 IsEnabled="{Binding HasTranslatedText}" />
                     </DockPanel>
 
@@ -199,7 +199,7 @@
                                  AcceptsReturn="True"
                                  TextWrapping="Wrap"
                                  PlaceholderText="译文结果将在此处呈现..."
-                                 FontSize="13"
+                                 FontSize="{DynamicResource UiFontSize13}"
                                  LineHeight="20"
                                  BorderThickness="0"
                                  Background="Transparent" />
@@ -211,7 +211,7 @@
                                 IsVisible="{Binding IsTranslating}">
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                                 <ProgressBar IsIndeterminate="True" Width="140" Height="4" />
-                                <TextBlock Text="正在翻译中..." FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="正在翻译中..." FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Border>
                     </Grid>

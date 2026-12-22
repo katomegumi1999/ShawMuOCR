@@ -64,6 +64,10 @@ internal static partial class RecorderNative
     [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
     internal static partial int recorder_warm_hardware_probe();
 
+    [LibraryImport(Lib, EntryPoint = "recorder_self_test_encoder")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    internal static partial int recorder_self_test_encoder(uint encoder, uint width, uint height, uint fps, uint bitrateKbps);
+
     [LibraryImport(Lib, EntryPoint = "recorder_set_preview_hwnd")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
     internal static partial int recorder_set_preview_hwnd(RecorderSafeHandle handle, ulong hwnd);

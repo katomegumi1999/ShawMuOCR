@@ -232,7 +232,7 @@
 
                         <TextBlock Text="{Binding AppTitleText}"
 
-                                   FontSize="15"
+                                   FontSize="{DynamicResource UiFontSize15}"
 
                                    FontWeight="Bold"
 
@@ -266,7 +266,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="OCR 识别" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="OCR 识别" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -292,7 +292,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="批量转换" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="批量转换" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -318,7 +318,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="HTTP 调用" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="HTTP 调用" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -344,7 +344,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="截屏工具" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="截屏工具" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -370,7 +370,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="屏幕录制" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="屏幕录制" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -396,7 +396,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="文本翻译" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="文本翻译" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -418,9 +418,9 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
 
-                            <TextBlock Text="🛠️" FontSize="16" Width="22" Height="22" TextAlignment="Center" VerticalAlignment="Center" Margin="1,0" />
+                            <TextBlock Text="🛠️" FontSize="{DynamicResource UiFontSize16}" Width="22" Height="22" TextAlignment="Center" VerticalAlignment="Center" Margin="1,0" />
 
-                            <TextBlock Text="实用工具" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="实用工具" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -448,7 +448,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="小沐剪贴板" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="小沐剪贴板" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -474,7 +474,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="个性主题" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="个性主题" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -500,7 +500,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="系统设置" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="系统设置" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -528,7 +528,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="日志记录" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="日志记录" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -554,7 +554,7 @@
 
                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
 
-                            <TextBlock Text="关于软件" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="关于软件" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -582,9 +582,9 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
 
-                            <TextBlock Classes="emoji" Text="📌" FontSize="14" Width="22" Height="22" Margin="1,0" TextAlignment="Center" VerticalAlignment="Center" LineHeight="22" />
+                            <TextBlock Classes="emoji" Text="📌" FontSize="{DynamicResource UiFontSize14}" Width="22" Height="22" Margin="1,0" TextAlignment="Center" VerticalAlignment="Center" LineHeight="22" />
 
-                            <TextBlock Text="{Binding TopmostButtonText}" FontSize="14" VerticalAlignment="Center"
+                            <TextBlock Text="{Binding TopmostButtonText}" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center"
 
                                        IsVisible="{Binding IsSidebarExpanded}" />
 
@@ -612,7 +612,7 @@
 
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
 
-                    <TextBlock Text="{Binding CurrentPageTitle}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding CurrentPageTitle}" FontSize="{DynamicResource UiFontSize18}" FontWeight="Bold" VerticalAlignment="Center" />
 
                 </StackPanel>
 
@@ -627,11 +627,11 @@
                             Padding="12,5"
                             ToolTip.Tip="框选屏幕任意区域进行文字识别 (Alt+Z)">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="✂" FontSize="12" VerticalAlignment="Center" />
-                            <TextBlock Text="截屏识别" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="✂" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                            <TextBlock Text="截屏识别" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                             <Border Background="#25FFFFFF" CornerRadius="3" Padding="4,1" VerticalAlignment="Center"
                                     IsVisible="{Binding HasHotkey}">
-                                <TextBlock Text="{Binding CurrentHotkey}" FontSize="10" Opacity="0.95" />
+                                <TextBlock Text="{Binding CurrentHotkey}" FontSize="{DynamicResource UiFontSize10}" Opacity="0.95" />
                             </Border>
                         </StackPanel>
                     </Button>
@@ -641,11 +641,11 @@
                             Padding="12,5"
                             ToolTip.Tip="框选屏幕区域并直接复制高质量位图至剪贴板">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="📋" FontSize="12" VerticalAlignment="Center" />
-                            <TextBlock Text="截图复制" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="📋" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                            <TextBlock Text="截图复制" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                             <Border Background="#20888888" CornerRadius="3" Padding="4,1" VerticalAlignment="Center"
                                     IsVisible="{Binding HasCaptureImageHotkey}">
-                                <TextBlock Text="{Binding CurrentCaptureImageHotkey}" FontSize="10" Opacity="0.85" />
+                                <TextBlock Text="{Binding CurrentCaptureImageHotkey}" FontSize="{DynamicResource UiFontSize10}" Opacity="0.85" />
                             </Border>
                         </StackPanel>
                     </Button>
@@ -655,11 +655,11 @@
                             Padding="12,5"
                             ToolTip.Tip="框选屏幕后直接呼出截图标注编辑器">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="🎨" FontSize="12" VerticalAlignment="Center" />
-                            <TextBlock Text="截图标注" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="🎨" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                            <TextBlock Text="截图标注" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                             <Border Background="#20888888" CornerRadius="3" Padding="4,1" VerticalAlignment="Center"
                                     IsVisible="{Binding HasAnnotateHotkey}">
-                                <TextBlock Text="{Binding CurrentAnnotateHotkey}" FontSize="10" Opacity="0.85" />
+                                <TextBlock Text="{Binding CurrentAnnotateHotkey}" FontSize="{DynamicResource UiFontSize10}" Opacity="0.85" />
                             </Border>
                         </StackPanel>
                     </Button>
@@ -683,15 +683,15 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 
-                            <TextBlock Text="✂" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="✂" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
 
-                            <TextBlock Text="截屏识别" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="截屏识别" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
 
                             <Border Background="#25FFFFFF" CornerRadius="3" Padding="4,1" VerticalAlignment="Center"
 
                                     IsVisible="{Binding HasHotkey}">
 
-                                <TextBlock Text="{Binding CurrentHotkey}" FontSize="10" Opacity="0.95" />
+                                <TextBlock Text="{Binding CurrentHotkey}" FontSize="{DynamicResource UiFontSize10}" Opacity="0.95" />
 
                             </Border>
 
@@ -711,13 +711,13 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 
-                            <TextBlock Text="OCR 窗格" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="OCR 窗格" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
 
                             <Border Background="#20888888" CornerRadius="3" Padding="4,1" VerticalAlignment="Center"
 
                                     IsVisible="{Binding HasOcrPopupHotkey}">
 
-                                <TextBlock Text="{Binding CurrentOcrPopupHotkey}" FontSize="10" Opacity="0.85" />
+                                <TextBlock Text="{Binding CurrentOcrPopupHotkey}" FontSize="{DynamicResource UiFontSize10}" Opacity="0.85" />
 
                             </Border>
 
@@ -745,9 +745,9 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 
-                            <TextBlock Text="✏️" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="✏️" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
 
-                            <TextBlock Text="屏幕标注" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="屏幕标注" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
 
                         </StackPanel>
 
@@ -759,8 +759,8 @@
                             Padding="10,5"
                             ToolTip.Tip="在桌面呼出并置顶录屏悬浮工具栏（快捷键：Alt+R）">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="📌" FontSize="13" VerticalAlignment="Center" />
-                            <TextBlock Text="录屏悬浮条" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="📌" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
+                            <TextBlock Text="录屏悬浮条" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
@@ -786,9 +786,9 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 
-                            <TextBlock Text="📋" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="📋" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
 
-                            <TextBlock Text="剪贴板" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="剪贴板" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
 
                         </StackPanel>
 
@@ -808,9 +808,9 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 
-                            <TextBlock Text="🚀" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="🚀" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
 
-                            <TextBlock Text="文件传输" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="文件传输" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
 
                             <Border Background="#10B981"
 
@@ -818,7 +818,7 @@
 
                                     IsVisible="{Binding ClipboardVm.HasActiveTransfers}">
 
-                                <TextBlock Text="{Binding ClipboardVm.ActiveTransferCount}" FontSize="10" Foreground="White" FontWeight="Bold" />
+                                <TextBlock Text="{Binding ClipboardVm.ActiveTransferCount}" FontSize="{DynamicResource UiFontSize10}" Foreground="White" FontWeight="Bold" />
 
                             </Border>
 
@@ -840,9 +840,9 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 
-                            <TextBlock Text="📡" FontSize="13" VerticalAlignment="Center" />
+                            <TextBlock Text="📡" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" />
 
-                            <TextBlock Text="局域网同步" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="局域网同步" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
 
                             <Border Background="{DynamicResource AccentFillColorDefaultBrush}"
 
@@ -850,7 +850,7 @@
 
                                     IsVisible="{Binding ClipboardVm.HasOnlinePeers}">
 
-                                <TextBlock Text="{Binding ClipboardVm.OnlinePeerCount}" FontSize="10" Foreground="White" FontWeight="Bold" />
+                                <TextBlock Text="{Binding ClipboardVm.OnlinePeerCount}" FontSize="{DynamicResource UiFontSize10}" Foreground="White" FontWeight="Bold" />
 
                             </Border>
 
@@ -920,9 +920,9 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsOcrPage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-                        <TextBlock Grid.Column="1" Text="{Binding ElapsedText}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding ElapsedText}" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
 
                     </Grid>
 
@@ -932,9 +932,9 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsCapturePage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-                        <TextBlock Grid.Column="1" Text="{Binding ElapsedText}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding ElapsedText}" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
 
                     </Grid>
 
@@ -944,13 +944,13 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsRecordingPage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding RecordingVm.StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding RecordingVm.StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
 
-                            <TextBlock Text="{Binding RecordingVm.StatFps, StringFormat='帧率: {0}'}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" IsVisible="{Binding RecordingVm.IsRecording}" />
+                            <TextBlock Text="{Binding RecordingVm.StatFps, StringFormat='帧率: {0}'}" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" IsVisible="{Binding RecordingVm.IsRecording}" />
 
-                            <TextBlock Text="{Binding RecordingVm.StatElapsed, StringFormat='时长: {0}'}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{Binding RecordingVm.StatElapsed, StringFormat='时长: {0}'}" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
                         </StackPanel>
 
@@ -962,9 +962,9 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsBatchPage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding BatchVm.StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding BatchVm.StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-                        <TextBlock Grid.Column="1" Text="{Binding BatchVm.OverallElapsedText}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding BatchVm.OverallElapsedText}" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
 
                     </Grid>
 
@@ -974,9 +974,9 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsHttpApiPage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding HttpApiVm.StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding HttpApiVm.StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-                        <TextBlock Grid.Column="1" Text="{Binding HttpApiVm.EndpointUrl, StringFormat='接口: {0}'}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" IsVisible="{Binding HttpApiVm.IsRunning}" />
+                        <TextBlock Grid.Column="1" Text="{Binding HttpApiVm.EndpointUrl, StringFormat='接口: {0}'}" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" IsVisible="{Binding HttpApiVm.IsRunning}" />
 
                     </Grid>
 
@@ -986,9 +986,9 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsTranslatePage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding TranslateVm.StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding TranslateVm.StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-                        <TextBlock Grid.Column="1" Text="{Binding TranslateVm.ElapsedText}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding TranslateVm.ElapsedText}" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
 
                     </Grid>
 
@@ -998,7 +998,7 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsClipboardPage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding ClipboardVm.StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding ClipboardVm.StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
                     </Grid>
 
@@ -1008,7 +1008,7 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsThemePage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding ThemeVm.StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding ThemeVm.StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
                     </Grid>
 
@@ -1018,7 +1018,7 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsSettingsPage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding SettingsVm.StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding SettingsVm.StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
                     </Grid>
 
@@ -1028,9 +1028,9 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsAboutPage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding AboutVm.StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding AboutVm.StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
-                        <TextBlock Grid.Column="1" Text="{Binding AboutVm.LastUpdatedText, StringFormat='采样: {0}'}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding AboutVm.LastUpdatedText, StringFormat='采样: {0}'}" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
 
                     </Grid>
 
@@ -1040,7 +1040,7 @@
 
                     <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsLogPage}">
 
-                        <TextBlock Grid.Column="0" Text="{Binding LogVm.StatusMessage}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="{Binding LogVm.StatusMessage}" FontWeight="Medium" FontSize="{DynamicResource UiFontSize12}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
                     </Grid>
 

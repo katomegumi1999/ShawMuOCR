@@ -978,6 +978,13 @@ public sealed class AppSettings
     }
 
     [JsonIgnore]
+    public double ThemeFontScale
+    {
+        get => Theme.FontScale;
+        set => Theme.FontScale = value;
+    }
+
+    [JsonIgnore]
     public bool ThemeEnableAcrylic
     {
         get => Theme.EnableAcrylic;

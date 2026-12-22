@@ -994,6 +994,12 @@ public partial class RecordingAnnotationWindow : Window
     {
         if (s_sharedOverlay == null) return;
         CommitActiveText();
+        if (clickThrough)
+        {
+            // 进入穿透模式后无法再接收到选中元素的点击，必须立即清掉选中框，
+            // 否则四角边框会一直停留在画面上
+            s_sharedOverlay._canvas.ClearSelection();
+        }
         s_sharedOverlay._isClickThrough = clickThrough;
         s_sharedOverlay.ApplyWindowStyles();
         ReassertZOrder();

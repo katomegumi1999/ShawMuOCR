@@ -27,8 +27,8 @@
                     PointerPressed="OnTitleBarPointerPressed">
                 <Grid ColumnDefinitions="Auto,*,Auto" Margin="12,0,8,0">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock Text="💾" FontSize="14" VerticalAlignment="Center" />
-                        <TextBlock Text="保存图片设置" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="💾" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
+                        <TextBlock Text="保存图片设置" Foreground="#FFFFFF" FontSize="{DynamicResource UiFontSize13}" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <Button Grid.Column="2"
@@ -36,7 +36,7 @@
                             Background="Transparent"
                             Foreground="#999999"
                             Content="✕"
-                            FontSize="11"
+                            FontSize="{DynamicResource UiFontSize11}"
                             Padding="0"
                             HorizontalContentAlignment="Center"
                             VerticalContentAlignment="Center"
@@ -50,7 +50,7 @@
                 <!-- 1. 导出格式 -->
                 <Border Background="#252525" BorderBrush="#333333" BorderThickness="1" CornerRadius="6" Padding="12">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="导出格式" FontWeight="SemiBold" FontSize="13" Foreground="#E0E0E0" />
+                        <TextBlock Text="导出格式" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" Foreground="#E0E0E0" />
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <RadioButton Name="FormatPngBtn"
                                          Classes="FormatRadio"
@@ -81,8 +81,8 @@
                 <Border Background="#252525" BorderBrush="#333333" BorderThickness="1" CornerRadius="6" Padding="12">
                     <StackPanel Spacing="8">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="图像质量" FontWeight="SemiBold" FontSize="13" Foreground="#E0E0E0" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Name="QualityValueText" Text="100% (无损)" Foreground="#42A5F5" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Text="图像质量" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" Foreground="#E0E0E0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Name="QualityValueText" Text="100% (无损)" Foreground="#42A5F5" FontSize="{DynamicResource UiFontSize12}" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </Grid>
 
                         <Slider Name="QualitySlider"
@@ -95,7 +95,7 @@
 
                         <TextBlock Name="QualityHintText"
                                    Text="ℹ️ 当前选中的格式采用无损编码，自动保持 100% 最高画质。"
-                                   FontSize="11"
+                                   FontSize="{DynamicResource UiFontSize11}"
                                    Foreground="#888888"
                                    TextWrapping="Wrap" />
                     </StackPanel>
@@ -105,8 +105,8 @@
                 <Border Background="#252525" BorderBrush="#333333" BorderThickness="1" CornerRadius="6" Padding="12">
                     <StackPanel Spacing="10">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="导出尺寸与缩放" FontWeight="SemiBold" FontSize="13" Foreground="#E0E0E0" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Name="OriginalSizeText" Text="原始: 1920 × 1080 px" Foreground="#888888" FontSize="11" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Text="导出尺寸与缩放" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" Foreground="#E0E0E0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Name="OriginalSizeText" Text="原始: 1920 × 1080 px" Foreground="#888888" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
                         </Grid>
 
                         <!-- 快捷比例档位 -->
@@ -121,15 +121,15 @@
 
                         <!-- 自定义宽高像素 -->
                         <Grid ColumnDefinitions="Auto,80,Auto,Auto,80,Auto,*,Auto" VerticalAlignment="Center">
-                            <TextBlock Grid.Column="0" Text="宽: " Foreground="#AAAAAA" FontSize="12" VerticalAlignment="Center" />
-                            <TextBox Grid.Column="1" Name="WidthBox" TextChanged="OnWidthBoxChanged" Height="26" FontSize="12" Padding="6,2" VerticalContentAlignment="Center" />
-                            <TextBlock Grid.Column="2" Text=" px" Foreground="#777777" FontSize="12" VerticalAlignment="Center" Margin="2,0,12,0" />
+                            <TextBlock Grid.Column="0" Text="宽: " Foreground="#AAAAAA" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Name="WidthBox" TextChanged="OnWidthBoxChanged" Height="26" FontSize="{DynamicResource UiFontSize12}" Padding="6,2" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text=" px" Foreground="#777777" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" Margin="2,0,12,0" />
 
-                            <TextBlock Grid.Column="3" Text="高: " Foreground="#AAAAAA" FontSize="12" VerticalAlignment="Center" />
-                            <TextBox Grid.Column="4" Name="HeightBox" TextChanged="OnHeightBoxChanged" Height="26" FontSize="12" Padding="6,2" VerticalContentAlignment="Center" />
-                            <TextBlock Grid.Column="5" Text=" px" Foreground="#777777" FontSize="12" VerticalAlignment="Center" Margin="2,0,8,0" />
+                            <TextBlock Grid.Column="3" Text="高: " Foreground="#AAAAAA" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="4" Name="HeightBox" TextChanged="OnHeightBoxChanged" Height="26" FontSize="{DynamicResource UiFontSize12}" Padding="6,2" VerticalContentAlignment="Center" />
+                            <TextBlock Grid.Column="5" Text=" px" Foreground="#777777" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" Margin="2,0,8,0" />
 
-                            <CheckBox Grid.Column="7" Name="KeepAspectBox" Content="锁定比例" IsChecked="True" FontSize="11" Foreground="#AAAAAA" VerticalAlignment="Center" />
+                            <CheckBox Grid.Column="7" Name="KeepAspectBox" Content="锁定比例" IsChecked="True" FontSize="{DynamicResource UiFontSize11}" Foreground="#AAAAAA" VerticalAlignment="Center" />
                         </Grid>
 
                         <!-- 实时尺寸与预估大小提示条 -->
@@ -137,7 +137,7 @@
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock Name="ExportSummaryText"
                                            Text="最终导出: 1920 × 1080 像素 (100% 原始尺寸) | PNG"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="#64B5F6"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" />
@@ -150,7 +150,7 @@
                                         Margin="8,0,0,0">
                                     <TextBlock Name="EstimatedSizeText"
                                                Text="预估大小: ~计算中..."
-                                               FontSize="11"
+                                               FontSize="{DynamicResource UiFontSize11}"
                                                FontWeight="SemiBold"
                                                Foreground="#80DEEA"
                                                VerticalAlignment="Center" />
@@ -164,12 +164,12 @@
                 <Border Background="#252525" BorderBrush="#333333" BorderThickness="1" CornerRadius="6" Padding="12">
                     <StackPanel Spacing="6">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="保存位置 (自动记忆上次路径)" FontWeight="SemiBold" FontSize="13" Foreground="#E0E0E0" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Content="更改默认目录..." Classes="PresetBtn" Click="OnChangeDirectoryClick" FontSize="11" />
+                            <TextBlock Grid.Column="0" Text="保存位置 (自动记忆上次路径)" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize13}" Foreground="#E0E0E0" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Content="更改默认目录..." Classes="PresetBtn" Click="OnChangeDirectoryClick" FontSize="{DynamicResource UiFontSize11}" />
                         </Grid>
                         <TextBlock Name="SaveDirectoryText"
                                    Text="默认位置: 尚未指定（保存时将自动记录选择的文件夹）"
-                                   FontSize="11"
+                                   FontSize="{DynamicResource UiFontSize11}"
                                    Foreground="#9E9E9E"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
@@ -179,7 +179,7 @@
                 <CheckBox Name="CloseEditorBox"
                           Content="保存成功后自动关闭截图标注编辑器"
                           IsChecked="True"
-                          FontSize="12"
+                          FontSize="{DynamicResource UiFontSize12}"
                           Foreground="#CCCCCC" />
             </StackPanel>
 
@@ -193,7 +193,7 @@
                     <Button Content="取消"
                             Background="#282828"
                             Foreground="#CCCCCC"
-                            FontSize="12"
+                            FontSize="{DynamicResource UiFontSize12}"
                             Padding="14,6"
                             CornerRadius="4"
                             Click="OnCancelClick" />
@@ -203,7 +203,7 @@
                             Background="#00897B"
                             Foreground="White"
                             FontWeight="SemiBold"
-                            FontSize="12"
+                            FontSize="{DynamicResource UiFontSize12}"
                             Padding="14,6"
                             CornerRadius="4"
                             Click="OnQuickSaveClick"
@@ -214,7 +214,7 @@
                             Background="#1E88E5"
                             Foreground="White"
                             FontWeight="SemiBold"
-                            FontSize="12"
+                            FontSize="{DynamicResource UiFontSize12}"
                             Padding="16,6"
                             CornerRadius="4"
                             Click="OnConfirmSaveClick" />
@@ -227,7 +227,7 @@
         <Style Selector="RadioButton.FormatRadio">
             <Setter Property="Background" Value="#2A2A2A" />
             <Setter Property="Foreground" Value="#CCCCCC" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{DynamicResource UiFontSize12}" />
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Padding" Value="12,5" />
             <Setter Property="Template">
@@ -267,7 +267,7 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Padding" Value="8,3" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="{DynamicResource UiFontSize11}" />
         </Style>
         <Style Selector="Button.PresetBtn:hover">
             <Setter Property="Background" Value="#3A3A3A" />

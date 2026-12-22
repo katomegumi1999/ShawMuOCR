@@ -122,7 +122,7 @@ public static class EncoderProbe
 
             false => new EncoderProbeResult(
                 $"手动指定：{displayName}，但本机未检测到",
-                "启动录制时会回退到 CPU 软编；建议改选「自动检测（智能降级）」",
+                "该编码器未检测到硬件支持，或当前驱动未通过内存自检；启动录制时会回退到 CPU 软编；建议改选「自动检测（智能降级）」",
                 IsWarning: true),
 
             // null：还没探测完，或探测当时问不出来。绝不能写成「不可用」。

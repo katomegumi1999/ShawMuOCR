@@ -35,10 +35,13 @@ public partial class ThemeViewModel : ViewModelBase
     private double _buttonOpacityPercent;
 
     [ObservableProperty]
+    private double _fontScalePercent = 100;
+
+    [ObservableProperty]
     private string? _backgroundColorHex;
 
     [ObservableProperty]
-    private Color _selectedBackgroundColor = Color.FromRgb(243, 244, 246);
+    private Color _selectedBackgroundColor = ThemeService.DefaultBackgroundColor;
 
     [ObservableProperty]
     private IBrush? _backgroundColorPreviewBrush;
@@ -50,7 +53,7 @@ public partial class ThemeViewModel : ViewModelBase
     private string? _cardColorHex;
 
     [ObservableProperty]
-    private Color _selectedCardColor = Colors.White;
+    private Color _selectedCardColor = ThemeService.DefaultCardColor;
 
     [ObservableProperty]
     private IBrush? _cardColorPreviewBrush;
@@ -62,7 +65,7 @@ public partial class ThemeViewModel : ViewModelBase
     private string? _textColorHex;
 
     [ObservableProperty]
-    private Color _selectedTextColor = Color.FromRgb(30, 41, 59);
+    private Color _selectedTextColor = ThemeService.DefaultTextColor;
 
     [ObservableProperty]
     private IBrush? _textColorPreviewBrush;
@@ -86,7 +89,7 @@ public partial class ThemeViewModel : ViewModelBase
     private string? _floatingWindowTextColorHex;
 
     [ObservableProperty]
-    private Color _selectedFloatingWindowTextColor = Color.FromRgb(32, 32, 32);
+    private Color _selectedFloatingWindowTextColor = DefaultFloatingWindowText;
 
     [ObservableProperty]
     private IBrush? _floatingWindowTextColorPreviewBrush;
@@ -100,13 +103,19 @@ public partial class ThemeViewModel : ViewModelBase
     private bool _isSyncingColor;
 
     /// <summary>
-    /// 随动浮窗未自定义时的背景色（默认浅灰）。与 <see cref="ThemeDefaults.FloatingWindowBackgroundHex"/>
-    /// 同源，取不到时退回同一个色值，保证预览与实际渲染一致。
+    /// 随动浮窗未自定义时的背景色。与 <see cref="ThemeDefaults.GetDefaultFloatingWindowBackgroundHex"/>
+    /// 同源，并随系统深浅色切换，保证预览与实际渲染一致。
     /// </summary>
     private static Color DefaultFloatingWindowBackground =>
-        ColorPaletteHelper.TryParseColor(ThemeDefaults.FloatingWindowBackgroundHex, out var c)
+        ColorPaletteHelper.TryParseColor(
+            ThemeDefaults.GetDefaultFloatingWindowBackgroundHex(ThemeService.IsDarkThemeVariant), out var c)
             ? c
             : Color.FromRgb(0xF3, 0xF3, 0xF3);
+
+    /// <summary>随动浮窗未自定义时的文字色，跟随系统深浅色。</summary>
+    private static Color DefaultFloatingWindowText => ThemeService.IsDarkThemeVariant
+        ? Color.FromRgb(0xED, 0xED, 0xED)
+        : Color.FromRgb(0x20, 0x20, 0x20);
 
     public ThemeViewModel(IThemeService themeService)
     {
@@ -115,6 +124,7 @@ public partial class ThemeViewModel : ViewModelBase
         _blurRadius = _themeService.BlurRadius;
         _componentOpacityPercent = Math.Round(_themeService.ComponentOpacity * 100);
         _buttonOpacityPercent = Math.Round(_themeService.ButtonOpacity * 100);
+        _fontScalePercent = Math.Round(_themeService.FontScale * 100);
         _hasBackgroundImage = _themeService.HasBackgroundImage;
         _backgroundColorHex = _themeService.BackgroundColorHex;
         _cardColorHex = _themeService.CardColorHex;
@@ -128,7 +138,7 @@ public partial class ThemeViewModel : ViewModelBase
         }
         else
         {
-            _selectedBackgroundColor = Color.FromRgb(243, 244, 246);
+            _selectedBackgroundColor = ThemeService.DefaultBackgroundColor;
         }
 
         if (ColorPaletteHelper.TryParseColor(_cardColorHex, out var cardParsed))
@@ -137,7 +147,7 @@ public partial class ThemeViewModel : ViewModelBase
         }
         else
         {
-            _selectedCardColor = Colors.White;
+            _selectedCardColor = ThemeService.DefaultCardColor;
         }
 
         if (ColorPaletteHelper.TryParseColor(_textColorHex, out var textParsed))
@@ -146,7 +156,7 @@ public partial class ThemeViewModel : ViewModelBase
         }
         else
         {
-            _selectedTextColor = Color.FromRgb(30, 41, 59);
+            _selectedTextColor = ThemeService.DefaultTextColor;
         }
 
         if (ColorPaletteHelper.TryParseColor(_floatingWindowBackgroundColorHex, out var fwBgParsed))
@@ -164,7 +174,7 @@ public partial class ThemeViewModel : ViewModelBase
         }
         else
         {
-            _selectedFloatingWindowTextColor = Color.FromRgb(32, 32, 32);
+            _selectedFloatingWindowTextColor = DefaultFloatingWindowText;
         }
 
         UpdateBackgroundInfoText();
@@ -183,10 +193,29 @@ public partial class ThemeViewModel : ViewModelBase
         BackgroundColorHex = _themeService.BackgroundColorHex;
         CardColorHex = _themeService.CardColorHex;
         TextColorHex = _themeService.TextColorHex;
+        FontScalePercent = Math.Round(_themeService.FontScale * 100);
         UpdateBackgroundInfoText();
         UpdateBackgroundColorPreview();
         UpdateCardColorPreview();
         UpdateTextColorPreview();
+        UpdateFloatingWindowBackgroundColorPreview();
+        UpdateFloatingWindowTextColorPreview();
+
+        // 系统深浅色切换后，未自定义的默认色预览需同步刷新取色器显示；
+        // 用 _isSyncingColor 挡住回写，避免把「默认」误存成自定义 Hex。
+        _isSyncingColor = true;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_themeService.BackgroundColorHex)) SelectedBackgroundColor = ThemeService.DefaultBackgroundColor;
+            if (string.IsNullOrWhiteSpace(_themeService.CardColorHex)) SelectedCardColor = ThemeService.DefaultCardColor;
+            if (string.IsNullOrWhiteSpace(_themeService.TextColorHex)) SelectedTextColor = ThemeService.DefaultTextColor;
+            if (string.IsNullOrWhiteSpace(_themeService.FloatingWindowBackgroundColorHex)) SelectedFloatingWindowBackgroundColor = DefaultFloatingWindowBackground;
+            if (string.IsNullOrWhiteSpace(_themeService.FloatingWindowTextColorHex)) SelectedFloatingWindowTextColor = DefaultFloatingWindowText;
+        }
+        finally
+        {
+            _isSyncingColor = false;
+        }
     }
 
     private void UpdateBackgroundInfoText()
@@ -218,6 +247,11 @@ public partial class ThemeViewModel : ViewModelBase
     partial void OnButtonOpacityPercentChanged(double value)
     {
         _themeService.SetButtonOpacity(value / 100.0);
+    }
+
+    partial void OnFontScalePercentChanged(double value)
+    {
+        _themeService.SetFontScale(value / 100.0);
     }
 
     partial void OnSelectedBackgroundColorChanged(Color value)
@@ -255,7 +289,7 @@ public partial class ThemeViewModel : ViewModelBase
                 }
                 else if (string.IsNullOrWhiteSpace(value))
                 {
-                    SelectedBackgroundColor = Color.FromRgb(243, 244, 246);
+                    SelectedBackgroundColor = ThemeService.DefaultBackgroundColor;
                 }
             }
             finally
@@ -266,7 +300,7 @@ public partial class ThemeViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(value))
         {
-            StatusMessage = "已恢复系统默认背景底色 (#F3F4F6)";
+            StatusMessage = "已恢复系统默认背景底色（自动适配深浅色）";
         }
         else
         {
@@ -284,7 +318,7 @@ public partial class ThemeViewModel : ViewModelBase
         else
         {
             // 默认柔和微浅灰底色预览
-            BackgroundColorPreviewBrush = new SolidColorBrush(Color.FromRgb(243, 244, 246));
+            BackgroundColorPreviewBrush = new SolidColorBrush(ThemeService.DefaultBackgroundColor);
         }
     }
 
@@ -298,7 +332,7 @@ public partial class ThemeViewModel : ViewModelBase
     public void ResetBackgroundColor()
     {
         BackgroundColorHex = null;
-        SelectedBackgroundColor = Color.FromRgb(243, 244, 246);
+        SelectedBackgroundColor = ThemeService.DefaultBackgroundColor;
     }
 
     partial void OnSelectedCardColorChanged(Color value)
@@ -335,7 +369,7 @@ public partial class ThemeViewModel : ViewModelBase
                 }
                 else if (string.IsNullOrWhiteSpace(value))
                 {
-                    SelectedCardColor = Colors.White;
+                    SelectedCardColor = ThemeService.DefaultCardColor;
                 }
             }
             finally
@@ -346,7 +380,7 @@ public partial class ThemeViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(value))
         {
-            StatusMessage = "已恢复系统默认卡片与组件颜色 (#FFFFFF)";
+            StatusMessage = "已恢复系统默认卡片与组件颜色（自动适配深浅色）";
         }
         else
         {
@@ -363,7 +397,7 @@ public partial class ThemeViewModel : ViewModelBase
         }
         else
         {
-            CardColorPreviewBrush = new SolidColorBrush(Colors.White);
+            CardColorPreviewBrush = new SolidColorBrush(ThemeService.DefaultCardColor);
         }
     }
 
@@ -377,7 +411,7 @@ public partial class ThemeViewModel : ViewModelBase
     public void ResetCardColor()
     {
         CardColorHex = null;
-        SelectedCardColor = Colors.White;
+        SelectedCardColor = ThemeService.DefaultCardColor;
     }
 
     partial void OnSelectedTextColorChanged(Color value)
@@ -414,7 +448,7 @@ public partial class ThemeViewModel : ViewModelBase
                 }
                 else if (string.IsNullOrWhiteSpace(value))
                 {
-                    SelectedTextColor = Color.FromRgb(30, 41, 59);
+                    SelectedTextColor = ThemeService.DefaultTextColor;
                 }
             }
             finally
@@ -443,7 +477,7 @@ public partial class ThemeViewModel : ViewModelBase
         else
         {
             // 默认深灰文本色预览
-            TextColorPreviewBrush = new SolidColorBrush(Color.FromRgb(30, 41, 59));
+            TextColorPreviewBrush = new SolidColorBrush(ThemeService.DefaultTextColor);
         }
     }
 
@@ -457,7 +491,7 @@ public partial class ThemeViewModel : ViewModelBase
     public void ResetTextColor()
     {
         TextColorHex = null;
-        SelectedTextColor = Color.FromRgb(30, 41, 59);
+        SelectedTextColor = ThemeService.DefaultTextColor;
     }
 
     partial void OnSelectedFloatingWindowBackgroundColorChanged(Color value)
@@ -505,7 +539,7 @@ public partial class ThemeViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(value))
         {
-            StatusMessage = $"随动浮窗已恢复默认浅灰背景（{ThemeDefaults.FloatingWindowBackgroundHex}）";
+            StatusMessage = "随动浮窗已恢复默认背景（自动适配深浅色）";
         }
         else
         {
@@ -573,7 +607,7 @@ public partial class ThemeViewModel : ViewModelBase
                 }
                 else if (string.IsNullOrWhiteSpace(value))
                 {
-                    SelectedFloatingWindowTextColor = Color.FromRgb(32, 32, 32);
+                    SelectedFloatingWindowTextColor = DefaultFloatingWindowText;
                 }
             }
             finally
@@ -601,7 +635,7 @@ public partial class ThemeViewModel : ViewModelBase
         }
         else
         {
-            FloatingWindowTextColorPreviewBrush = new SolidColorBrush(Color.FromRgb(32, 32, 32));
+            FloatingWindowTextColorPreviewBrush = new SolidColorBrush(DefaultFloatingWindowText);
         }
     }
 
@@ -615,7 +649,7 @@ public partial class ThemeViewModel : ViewModelBase
     public void ResetFloatingWindowTextColor()
     {
         FloatingWindowTextColorHex = null;
-        SelectedFloatingWindowTextColor = Color.FromRgb(32, 32, 32);
+        SelectedFloatingWindowTextColor = DefaultFloatingWindowText;
     }
 
     [RelayCommand]
@@ -658,6 +692,7 @@ public partial class ThemeViewModel : ViewModelBase
         BlurRadius = _themeService.BlurRadius;
         ComponentOpacityPercent = Math.Round(_themeService.ComponentOpacity * 100);
         ButtonOpacityPercent = Math.Round(_themeService.ButtonOpacity * 100);
+        FontScalePercent = Math.Round(_themeService.FontScale * 100);
         BackgroundColorHex = null;
         CardColorHex = null;
         TextColorHex = null;

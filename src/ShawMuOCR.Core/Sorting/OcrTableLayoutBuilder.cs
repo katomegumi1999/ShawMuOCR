@@ -445,36 +445,60 @@ public static class OcrTableLayoutBuilder
     }
 
     /// <summary>
-    /// 把检测框归属到某一列。若检测框横跨多列（典型为合并单元格的表头/标题），归入其覆盖的最左一列，
-    /// 使粘贴到 Excel 后内容从该行最左侧开始显示，不会因居中而"跳格"。
+    /// 把检测框归属到某一列。
+    /// 普通单元格按<b>检测框中心</b>归属：DB 检测框会向外膨胀，紧凑表格（尤其是轻微倾斜的
+    /// 拍摄/扫描件）里右列文字框的左边缘常越过列边界几像素，按「首次重叠」判定会把右列整列
+    /// 错塞进左列。仅当检测框与多个列区间都有<b>实质重叠</b>（典型为横跨多列的合并单元格标题）
+    /// 时，才归入其覆盖的最左一列，保证粘贴到 Excel 后内容从该行最左侧开始显示、不跳格。
     /// </summary>
     private static int FindColumnIndex(List<(int Left, int Right)> columns, SkiaSharp.SKRectI box)
     {
-        int firstOverlapping = -1;
+        double centerX = box.Left + box.Width / 2.0;
+        int centerColumn = -1;
+        int firstSignificant = -1;
+        int significantCount = 0;
+        int bestOverlapColumn = 0;
         int bestOverlap = 0;
-        int best = 0;
 
         for (int i = 0; i < columns.Count; i++)
         {
+            int columnWidth = columns[i].Right - columns[i].Left;
+            if (centerColumn < 0 && centerX >= columns[i].Left && centerX < columns[i].Right)
+            {
+                centerColumn = i;
+            }
+
             int overlap = Math.Min(box.Right, columns[i].Right) - Math.Max(box.Left, columns[i].Left);
             if (overlap <= 0)
             {
                 continue;
             }
 
-            if (firstOverlapping < 0)
-            {
-                firstOverlapping = i;
-            }
-
             if (overlap > bestOverlap)
             {
                 bestOverlap = overlap;
-                best = i;
+                bestOverlapColumn = i;
+            }
+
+            // 实质重叠：超过「检测框宽度与列宽中较小者」的 25%（且至少 6px）。
+            // 检测框被模型轻微膨胀后越过列边界只算擦边，不能据此判定为合并单元格。
+            double significantThreshold = Math.Max(6.0, Math.Min(box.Width, columnWidth) * 0.25);
+            if (overlap >= significantThreshold)
+            {
+                if (firstSignificant < 0)
+                {
+                    firstSignificant = i;
+                }
+                significantCount++;
             }
         }
 
-        return firstOverlapping >= 0 ? firstOverlapping : best;
+        if (significantCount >= 2 && firstSignificant >= 0)
+        {
+            return firstSignificant;
+        }
+
+        return centerColumn >= 0 ? centerColumn : bestOverlapColumn;
     }
 
     /// <summary>

@@ -16,17 +16,17 @@
                 <Image Source="/Assets/logo.png" Width="44" Height="44" VerticalAlignment="Center" />
                 <StackPanel VerticalAlignment="Center" Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Text="小沐 OCR" FontSize="20" FontWeight="Bold" />
+                        <TextBlock Text="小沐 OCR" FontSize="{DynamicResource UiFontSize20}" FontWeight="Bold" />
                         <Border Background="{DynamicResource AccentFillColorTertiaryBrush}"
                                 CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding AppVersion}"
-                                       FontSize="11"
+                                       FontSize="{DynamicResource UiFontSize11}"
                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                        FontWeight="Medium" />
                         </Border>
                     </StackPanel>
                     <TextBlock Text="轻量、极速的 Windows 本地离线截屏识别工具"
-                               FontSize="12"
+                               FontSize="{DynamicResource UiFontSize12}"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </StackPanel>
@@ -43,19 +43,19 @@
                         Padding="16">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="项目与作者" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Text="项目与作者" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
                             <Border Grid.Column="1" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                                <TextBlock Text="MIT 开源协议" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="MIT 开源协议" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </Border>
                         </Grid>
 
                         <Grid ColumnDefinitions="85,*,Auto" RowDefinitions="Auto,Auto" Margin="0,4,0,0">
                         <!-- GitHub 仓库 -->
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="开源仓库："
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" VerticalAlignment="Center" Margin="0,6" />
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" Margin="0,6" />
                         <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GitHubRepoText}"
-                                   FontWeight="Medium" FontSize="13" VerticalAlignment="Center" Margin="0,6,12,6"
+                                   FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" Margin="0,6,12,6"
                                    MinWidth="0"
                                    ClipToBounds="True"
                                    TextTrimming="CharacterEllipsis"
@@ -66,16 +66,16 @@
                                 Width="96"
                                 Padding="0,4"
                                 HorizontalContentAlignment="Center"
-                                FontSize="12"
+                                FontSize="{DynamicResource UiFontSize12}"
                                 VerticalAlignment="Center"
                                 Margin="0,4"
                                 ToolTip.Tip="在默认浏览器中打开 GitHub 仓库" />
 
                         <!-- 作者信息 -->
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="开发作者："
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" VerticalAlignment="Center" Margin="0,6" />
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" Margin="0,6" />
                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding AuthorText}"
-                                   FontWeight="Medium" FontSize="13" VerticalAlignment="Center" Margin="0,6,12,6"
+                                   FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" VerticalAlignment="Center" Margin="0,6,12,6"
                                    MinWidth="0"
                                    ClipToBounds="True"
                                    TextTrimming="CharacterEllipsis"
@@ -86,7 +86,7 @@
                                 Width="96"
                                 Padding="0,4"
                                 HorizontalContentAlignment="Center"
-                                FontSize="12"
+                                FontSize="{DynamicResource UiFontSize12}"
                                 VerticalAlignment="Center"
                                 Margin="0,4"
                                 ToolTip.Tip="在默认浏览器中访问作者 B站主页" />
@@ -102,37 +102,37 @@
                         Padding="16">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="运行环境与组件版本" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Text="运行环境与组件版本" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
                             <Border Grid.Column="1" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                                <TextBlock Text="运行时环境" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="运行时环境" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </Border>
                         </Grid>
 
                         <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,4,0,0">
                             <!-- Windows 版本 -->
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Windows 版本："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding WindowsVersionText}"
-                                       FontWeight="Medium" FontSize="13" Margin="0,3" TextWrapping="Wrap" />
+                                       FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" TextWrapping="Wrap" />
 
                             <!-- .NET 运行时版本 -->
                             <TextBlock Grid.Row="1" Grid.Column="0" Text=".NET 运行时版本："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding DotNetRuntimeText}"
-                                       FontWeight="Medium" FontSize="13" Margin="0,3" TextWrapping="Wrap" />
+                                       FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" TextWrapping="Wrap" />
 
                             <!-- Avalonia 版本 -->
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="Avalonia 版本："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding AvaloniaVersionText}"
-                                       FontWeight="Medium" FontSize="13" Margin="0,3" TextWrapping="Wrap" />
+                                       FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" TextWrapping="Wrap" />
 
                             <!-- SimdPaddleOCR 版本 -->
                             <TextBlock Grid.Row="3" Grid.Column="0" Text="SimdPaddleOCR 版本："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SimdPaddleOcrVersionText}"
-                                       FontWeight="Medium" FontSize="13" Margin="0,3"
+                                       FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" Margin="0,3"
                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" TextWrapping="Wrap" />
                         </Grid>
                     </StackPanel>
@@ -146,31 +146,31 @@
                         Padding="16">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="OCR 模型状态" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Text="OCR 模型状态" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <TextBlock Text="🟢" FontSize="11" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding ModelStatus}" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                <TextBlock Text="🟢" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding ModelStatus}" FontSize="{DynamicResource UiFontSize12}" FontWeight="Medium" VerticalAlignment="Center" />
                             </StackPanel>
                         </Grid>
 
                         <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" Margin="0,4,0,0">
                             <!-- 模型名称 -->
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="当前模型："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ModelName}"
-                                       FontWeight="Medium" FontSize="13" Margin="0,3" />
+                                       FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
 
                             <!-- 模型权重尺寸 -->
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="模型权重大小："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ModelWeightsDescription}"
-                                       FontSize="13" Margin="0,3" />
+                                       FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
 
                             <!-- 推理运行时 -->
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="推理引擎："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding EngineDescription}"
-                                       FontSize="13" Margin="0,3" />
+                                       FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -183,10 +183,10 @@
                         Padding="16">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Grid.Column="0" Text="硬件与推理加速" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Text="硬件与推理加速" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
                             <Border Grid.Column="1" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding EffectiveBackendBadgeText}" FontSize="11" FontWeight="Medium"
+                                <TextBlock Text="{Binding EffectiveBackendBadgeText}" FontSize="{DynamicResource UiFontSize11}" FontWeight="Medium"
                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                             </Border>
                         </Grid>
@@ -194,33 +194,33 @@
                         <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,4,0,0">
                             <!-- CPU 处理器 -->
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="CPU 处理器："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding CpuHardwareText}"
-                                       FontWeight="Medium" FontSize="13" Margin="0,3" TextWrapping="Wrap" />
+                                       FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" TextWrapping="Wrap" />
 
                             <!-- CPU 指令集 -->
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="CPU 指令集："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CpuInstructionSetText}"
-                                       FontWeight="Medium" FontSize="13" Margin="0,3" TextWrapping="Wrap" />
+                                       FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" TextWrapping="Wrap" />
 
                             <!-- GPU 推理架构 -->
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="GPU 推理架构："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding GpuArchitectureText}"
-                                       FontWeight="Medium" FontSize="13" Margin="0,3" TextWrapping="Wrap" />
+                                       FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" TextWrapping="Wrap" />
 
                             <!-- 用户配置加速模式 -->
                             <TextBlock Grid.Row="3" Grid.Column="0" Text="配置加速模式："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ConfiguredBackendText}"
-                                       FontSize="13" Margin="0,3" TextWrapping="Wrap" />
+                                       FontSize="{DynamicResource UiFontSize13}" Margin="0,3" TextWrapping="Wrap" />
 
                             <!-- 当前生效后端 -->
                             <TextBlock Grid.Row="4" Grid.Column="0" Text="当前生效后端："
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,3" />
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize13}" Margin="0,3" />
                             <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding EffectiveBackendText}"
-                                       FontWeight="Medium" FontSize="13" Margin="0,3"
+                                       FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" Margin="0,3"
                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" TextWrapping="Wrap" />
                         </Grid>
                     </StackPanel>
@@ -234,10 +234,10 @@
                         Padding="16">
                     <StackPanel Spacing="14">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="内存实时检测" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                            <TextBlock Text="内存实时检测" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize14}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1"
                                        Text="{Binding LastUpdatedText, StringFormat='采样时间: {0}'}"
-                                       FontSize="11"
+                                       FontSize="{DynamicResource UiFontSize11}"
                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                        VerticalAlignment="Center" />
                         </Grid>
@@ -249,9 +249,9 @@
                                     Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="6" Padding="12,10" Margin="0,0,6,8">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="物理内存占用 (Working Set)" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    <TextBlock Text="{Binding PhysicalWorkingSetText}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                    <TextBlock Text="{Binding PeakWorkingSetText, StringFormat='历史峰值: {0}'}" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text="物理内存占用 (Working Set)" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Text="{Binding PhysicalWorkingSetText}" FontSize="{DynamicResource UiFontSize18}" FontWeight="Bold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="{Binding PeakWorkingSetText, StringFormat='历史峰值: {0}'}" FontSize="{DynamicResource UiFontSize10}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                 </StackPanel>
                             </Border>
 
@@ -260,9 +260,9 @@
                                     Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="6" Padding="12,10" Margin="6,0,0,8">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="专用提交内存 (Private Bytes)" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    <TextBlock Text="{Binding PrivateMemoryText}" FontSize="18" FontWeight="Bold" />
-                                    <TextBlock Text="软件实际独占分配" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text="专用提交内存 (Private Bytes)" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Text="{Binding PrivateMemoryText}" FontSize="{DynamicResource UiFontSize18}" FontWeight="Bold" />
+                                    <TextBlock Text="软件实际独占分配" FontSize="{DynamicResource UiFontSize10}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                 </StackPanel>
                             </Border>
 
@@ -271,9 +271,9 @@
                                     Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="6" Padding="12,10" Margin="0,0,6,8">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text=".NET 托管堆 (Managed Heap)" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    <TextBlock Text="{Binding ManagedMemoryText}" FontSize="16" FontWeight="SemiBold" />
-                                    <TextBlock Text="C# 对象与 UI 状态" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text=".NET 托管堆 (Managed Heap)" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Text="{Binding ManagedMemoryText}" FontSize="{DynamicResource UiFontSize16}" FontWeight="SemiBold" />
+                                    <TextBlock Text="C# 对象与 UI 状态" FontSize="{DynamicResource UiFontSize10}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                 </StackPanel>
                             </Border>
 
@@ -282,9 +282,9 @@
                                     Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                                     CornerRadius="6" Padding="12,10" Margin="6,0,0,8">
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="模型与原生引擎 (Native)" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                    <TextBlock Text="{Binding NativeEngineMemoryText}" FontSize="16" FontWeight="SemiBold" />
-                                    <TextBlock Text="ONNX 张量池 / 渲染图形缓冲" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <TextBlock Text="模型与原生引擎 (Native)" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <TextBlock Text="{Binding NativeEngineMemoryText}" FontSize="{DynamicResource UiFontSize16}" FontWeight="SemiBold" />
+                                    <TextBlock Text="ONNX 张量池 / 渲染图形缓冲" FontSize="{DynamicResource UiFontSize10}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                 </StackPanel>
                             </Border>
 
@@ -294,11 +294,11 @@
                                     CornerRadius="6" Padding="12,8">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Win32 GDI 资源句柄" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Text="{Binding GdiHandlesText}" FontSize="13" FontWeight="Medium" />
+                                        <TextBlock Text="Win32 GDI 资源句柄" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="{Binding GdiHandlesText}" FontSize="{DynamicResource UiFontSize13}" FontWeight="Medium" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="1" Text="已杜绝句柄泄漏"
-                                               FontSize="11"
+                                               FontSize="{DynamicResource UiFontSize11}"
                                                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                VerticalAlignment="Center" />
                                 </Grid>
@@ -310,7 +310,7 @@
                             <TextBlock Grid.Column="0"
                                        Text="{Binding StatusMessage}"
                                        VerticalAlignment="Center"
-                                       FontSize="11"
+                                       FontSize="{DynamicResource UiFontSize11}"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        TextTrimming="CharacterEllipsis" />
 
@@ -319,7 +319,7 @@
                                     Command="{Binding RefreshMemoryCommand}"
                                     Margin="0,0,8,0"
                                     Padding="12,5"
-                                    FontSize="12" />
+                                    FontSize="{DynamicResource UiFontSize12}" />
 
                             <Button Grid.Column="2"
                                     Content="🧹 深度释放内存"
@@ -327,7 +327,7 @@
                                     IsEnabled="{Binding !IsTrimming}"
                                     Classes="accent"
                                     Padding="12,5"
-                                    FontSize="12" />
+                                    FontSize="{DynamicResource UiFontSize12}" />
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -339,7 +339,7 @@
             <TextBlock Grid.Column="0"
                        Text="基于 Avalonia 12 · PaddleOCR · 纯C# SIMD / Vulkan 推理引擎"
                        VerticalAlignment="Center"
-                       FontSize="11"
+                       FontSize="{DynamicResource UiFontSize11}"
                        Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
 
             <Button Grid.Column="1"

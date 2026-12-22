@@ -164,6 +164,76 @@ public class PaddleOcrV6EngineTests
     }
 
     [Fact]
+    public async Task RecognizeAsync_VeryTallImage_SlicesAndRecognizesEveryMarker()
+    {
+        const int width = 500;
+        const int height = 10_000;
+        string[] markers =
+        [
+            "第一段标记", "第二段标记", "第三段标记", "第四段标记", "第五段标记",
+            "第六段标记", "第七段标记", "第八段标记", "第九段标记", "第十段标记"
+        ];
+
+        using var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.White);
+            using var paint = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+            using var tf = SKTypeface.FromFamilyName("Microsoft YaHei");
+            using var font = new SKFont(tf, 32);
+            for (int i = 0; i < markers.Length; i++)
+            {
+                canvas.DrawText(markers[i], 24, 500 + i * 900, SKTextAlign.Left, font, paint);
+            }
+        }
+
+        using var ocrImage = new OcrImage(bitmap);
+        using var engine = new PaddleOcrV6Engine("PP-OCRv6_tiny");
+        var result = await engine.RecognizeAsync(ocrImage);
+
+        Assert.True(result.IsSuccess, $"Tall image OCR failed: {result.ErrorMessage}");
+        foreach (string marker in markers)
+        {
+            Assert.Contains(marker, result.Text);
+        }
+    }
+
+    [Fact]
+    public async Task RecognizeAsync_VeryWideImage_SlicesAndRecognizesEveryMarker()
+    {
+        const int width = 10_000;
+        const int height = 500;
+        string[] markers =
+        [
+            "第一列标记", "第二列标记", "第三列标记", "第四列标记", "第五列标记",
+            "第六列标记", "第七列标记", "第八列标记", "第九列标记", "第十列标记"
+        ];
+
+        using var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.White);
+            using var paint = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+            using var tf = SKTypeface.FromFamilyName("Microsoft YaHei");
+            using var font = new SKFont(tf, 32);
+            for (int i = 0; i < markers.Length; i++)
+            {
+                canvas.DrawText(markers[i], 200 + i * 950, 250, SKTextAlign.Left, font, paint);
+            }
+        }
+
+        using var ocrImage = new OcrImage(bitmap);
+        using var engine = new PaddleOcrV6Engine("PP-OCRv6_tiny");
+        var result = await engine.RecognizeAsync(ocrImage);
+
+        Assert.True(result.IsSuccess, $"Wide image OCR failed: {result.ErrorMessage}");
+        foreach (string marker in markers)
+        {
+            Assert.Contains(marker, result.Text);
+        }
+    }
+
+    [Fact]
     public async Task RecognizeAsync_ExternalModelWithoutDict_UsesBuiltInFallbackSuccessfully()
     {
         var provider = new OcrModelProvider();

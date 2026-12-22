@@ -1207,7 +1207,7 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
             {
                 var label = available switch
                 {
-                    false => $"{name} (未检测到硬件支持，将回退到 CPU 软编)",
+                    false => $"{name} (自检未通过或未检测到硬件支持，将回退到 CPU 软编)",
                     _ when tag is not null => $"{name} (硬件加速 · {tag})",
                     _ => $"{name} (硬件加速)",
                 };
@@ -1542,7 +1542,7 @@ public partial class RecordingViewModel : ObservableObject, IAsyncDisposable
                 CaptureFlags = 1,
                 Fps = SelectedFps?.Value ?? 30,
                 BitrateKbps = SelectedBitrate?.Value ?? 8000,
-                Encoder = SelectedEncoder?.Value ?? EncoderPreference.GpuHevc,
+                Encoder = RecordingService.ResolveEffectiveEncoder(SelectedEncoder?.Value ?? EncoderPreference.GpuHevc),
                 CaptureCursor = CaptureCursor,
                 // 若开启桌面实时演示模式，在全屏/区域录屏时由 C# 标注层在桌面直接渲染（DXGI 录制自然捕获录入）；
                 // 但在窗口录屏模式（WGC 抓取窗口独立表面，无法截取外部桌面标注窗），必须由 Rust 核心硬件直接将波纹与光轨合成烧录进录制视频！

@@ -95,6 +95,39 @@ public class TableLineDetectorTests
     }
 
     [Fact]
+    public void TryDetectColumns_SkewedGridLines_AreDetected()
+    {
+        // 拍摄/扫描件常有 1~2° 倾斜：竖线从上到下横向漂移十几像素，
+        // 任何单一像素列都无法满足整高覆盖率，整列统计的旧实现会直接漏检。
+        using var bitmap = new SKBitmap(303, 512);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.White);
+            using var paint = new SKPaint
+            {
+                Color = SKColors.Black,
+                StrokeWidth = 2,
+                IsAntialias = true,
+                Style = SKPaintStyle.Stroke
+            };
+            canvas.DrawLine(6, 0, 0, 511, paint);       // 左外框（向左下倾斜）
+            canvas.DrawLine(152, 0, 136, 511, paint);   // 内部分隔线（漂移 16px）
+            canvas.DrawLine(298, 0, 283, 511, paint);   // 右外框
+            for (int y = 0; y < 512; y += 43)
+            {
+                canvas.DrawLine(0, y, 302, y, paint);
+            }
+        }
+
+        bool ok = TableLineDetector.TryDetectColumns(bitmap, out var columns, out string reason);
+
+        Assert.True(ok, reason);
+        Assert.True(columns.Count >= 2, reason);
+        // 内部分隔线的中位位置约在 144
+        Assert.InRange(columns[0].Right, 138, 152);
+    }
+
+    [Fact]
     public void TryDetectColumns_ThreeColumnGrid_ReturnsThreeColumns()
     {
         using var bitmap = RenderGrid(600, 300, new[] { 0, 200, 400, 599 }, new[] { 50 });

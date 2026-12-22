@@ -18,14 +18,14 @@
                         Command="{Binding ShowResetConfirmDialogCommand}"
                         Classes="subtle"
                         Padding="12,6"
-                        FontSize="12"
+                        FontSize="{DynamicResource UiFontSize12}"
                         ToolTip.Tip="将所有设置项还原为出厂默认设置" />
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="14,0,16,0">
-                    <TextBlock Text="💡" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding !IsRecordingAnyHotkey}" />
+                    <TextBlock Text="💡" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" IsVisible="{Binding !IsRecordingAnyHotkey}" />
                     <TextBlock Text="{Binding StatusMessage}"
                                VerticalAlignment="Center"
-                               FontSize="12"
+                               FontSize="{DynamicResource UiFontSize12}"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                IsVisible="{Binding !IsRecordingAnyHotkey}" />
@@ -55,7 +55,7 @@
                         CornerRadius="8"
                         Padding="16">
                     <StackPanel Spacing="14">
-                        <TextBlock Text="常规与快捷键设置" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock Text="常规与快捷键设置" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize15}" />
 
                         <!-- 快捷键录制提示条（录制中高亮显示，全宽包裹防挤压） -->
                         <Border Background="{DynamicResource AccentFillColorTertiaryBrush}"
@@ -65,19 +65,19 @@
                                 Padding="12,10"
                                 IsVisible="{Binding IsRecordingAnyHotkey}">
                             <Grid ColumnDefinitions="Auto,*,Auto">
-                                <TextBlock Text="⌨" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock Text="⌨" FontSize="{DynamicResource UiFontSize16}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding StatusMessage}"
                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                            FontWeight="SemiBold"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            TextWrapping="Wrap"
                                            VerticalAlignment="Center" />
                                 <Button Grid.Column="2"
                                         Content="取消 (Esc)"
                                         Command="{Binding CancelRecordingCommand}"
                                         Padding="8,4"
-                                        FontSize="11"
+                                        FontSize="{DynamicResource UiFontSize11}"
                                         Margin="8,0,0,0"
                                         VerticalAlignment="Center" />
                             </Grid>
@@ -88,7 +88,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="截图 OCR 全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="唤起全屏框选截屏并执行文字识别"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -114,7 +114,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="截图复制全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="框选后直接将截取的图像写入系统剪贴板"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -140,7 +140,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="截图标注全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="框选后打开画图编辑器（支持画线、箭头、矩形、文字与置顶贴图）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -166,7 +166,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="截图快存全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="框选后直接保存到目标文件夹（默认 Alt+S）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -192,7 +192,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="长截屏全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="框选区域后滚动窗口连续拼接长图并自动复制到剪贴板（默认 Alt+L）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -218,7 +218,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="屏幕录制全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="唤起录屏桌面悬浮控制条或框选区域开始录制（默认 Alt+R）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -244,7 +244,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="选区翻译全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="框选屏幕任意区域后提取文字并在侧边浮窗直接翻译"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -270,7 +270,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="OCR 窗格全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="框选屏幕区域后识别文字并在悬浮窗格中显示结果（不自动复制）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -296,7 +296,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="随手便笺全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="快捷呼出一个极简悬浮输入面板，支持快速记录、保存常用语与一键复制"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -324,7 +324,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="长截图高度上限" FontWeight="Medium" />
                                 <TextBlock Text="单张长图的最大高度（像素）。触顶会自动收尾，后面的内容不再收入；调高更吃内存（16000 高 × 1920 宽约 123 MB）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -360,7 +360,7 @@
                                   IsChecked="{Binding ShowCaptureImageNotification}" />
 
                         <StackPanel Spacing="6" Margin="0,4,0,4">
-                            <TextBlock Text="截图标注呈现模式：" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="截图标注呈现模式：" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             <StackPanel Orientation="Horizontal" Spacing="16">
                                 <RadioButton Content="全屏原位模式 (Snipaste/微信风格)"
                                              IsChecked="{Binding IsFullscreenInPlaceAnnotationMode}"
@@ -374,7 +374,7 @@
                         </StackPanel>
 
                         <StackPanel Spacing="6" Margin="0,2,0,4">
-                            <TextBlock Text="标注工具栏主题风格：" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="标注工具栏主题风格：" FontSize="{DynamicResource UiFontSize12}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             <StackPanel Orientation="Horizontal" Spacing="16">
                                 <RadioButton Content="白底黑字风格 (极简亮色)"
                                              IsChecked="{Binding IsToolbarThemeLight}"
@@ -407,7 +407,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <Image Source="avares://ShawMuOCR/Assets/MuClip.png" Width="22" Height="22" VerticalAlignment="Center" />
-                                <TextBlock Text="小沐剪贴板" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+                                <TextBlock Text="小沐剪贴板" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize15}" VerticalAlignment="Center" />
                             </StackPanel>
                             <ToggleSwitch Grid.Column="2"
                                           IsChecked="{Binding EnableClipboard}"
@@ -417,7 +417,7 @@
                         </Grid>
 
                         <TextBlock Text="极速剪贴板历史记录与常用语管理，支持局域网免密/PIN加密互传与键入光标处快捷面板。默认关闭，开启后方在主界面显示入口并加载后台服务。"
-                                   FontSize="12"
+                                   FontSize="{DynamicResource UiFontSize12}"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap" />
 
@@ -426,7 +426,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="小沐剪贴板全局快捷键" FontWeight="Medium" />
                                 <TextBlock Text="在当前光标键入位置直接呼出无边框悬浮快捷面板（默认 Alt+Q）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -452,7 +452,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="常用语快捷呼出键" FontWeight="Medium" />
                                 <TextBlock Text="直接呼出常用语列面板，快速选用常用语句（默认 Alt+W）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -478,7 +478,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="快捷面板背景底色" FontWeight="Medium" />
                                 <TextBlock Text="设置悬浮快捷面板卡片的背景底色（默认 #F4F4F6 浅灰）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -497,7 +497,7 @@
                                 <TextBlock Text="小沐剪贴板数据目录 (%LocalAppData%\ShawMuOCR\Muclip)" FontWeight="Medium" />
                                 <TextBox Text="{Binding MuClipDataDirectory}"
                                          IsReadOnly="True"
-                                         FontSize="12"
+                                         FontSize="{DynamicResource UiFontSize12}"
                                          Margin="0,6,0,0"
                                          VerticalAlignment="Center" />
                             </StackPanel>
@@ -517,11 +517,11 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="本地数据库加密状态" FontWeight="Medium" />
                                 <TextBlock Text="{Binding MuClipEncryptionStatus}"
-                                           FontSize="13"
+                                           FontSize="{DynamicResource UiFontSize13}"
                                            Margin="0,4,0,0"
                                            TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding MuClipEncryptionDetail}"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            Margin="0,2,0,0"
                                            TextWrapping="Wrap" />
@@ -539,7 +539,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="数据库自动快照与滚动清理" FontWeight="Medium" />
                                 <TextBlock Text="后台定期为加密数据库生成滚动快照，并在达到保留上限时自动清理最旧快照，安全防灾"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -586,7 +586,7 @@
                         CornerRadius="8"
                         Padding="16">
                     <StackPanel Spacing="14">
-                        <TextBlock Text="OCR 引擎与模型设置" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock Text="OCR 引擎与模型设置" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize15}" />
 
                         <!-- 统一 AI 接口池：翻译与 OCR 共用的节点列表 -->
                         <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
@@ -597,13 +597,13 @@
                                     <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,16,0" VerticalAlignment="Center">
                                         <TextBlock Text="AI 接口池" FontWeight="Medium" />
                                         <TextBlock Text="在这里添加任意多个 OpenAI 兼容接口（地址填到 /v1 为止）。翻译与 OCR 各自从中选一个节点，用量按节点统一记账。"
-                                                   FontSize="12"
+                                                   FontSize="{DynamicResource UiFontSize12}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    TextWrapping="Wrap" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                        <Button Content="＋ 添加节点" Command="{Binding AddAiNodeCommand}" Padding="10,5" FontSize="12" />
-                                        <Button Content="删除" Command="{Binding RemoveAiNodeCommand}" CommandParameter="{Binding SelectedAiNode}" Padding="10,5" FontSize="12" />
+                                        <Button Content="＋ 添加节点" Command="{Binding AddAiNodeCommand}" Padding="10,5" FontSize="{DynamicResource UiFontSize12}" />
+                                        <Button Content="删除" Command="{Binding RemoveAiNodeCommand}" CommandParameter="{Binding SelectedAiNode}" Padding="10,5" FontSize="{DynamicResource UiFontSize12}" />
                                     </StackPanel>
                                 </Grid>
 
@@ -620,31 +620,31 @@
 
                                 <StackPanel Spacing="8" IsVisible="{Binding HasSelectedAiNode}">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                        <TextBlock Grid.Column="0" Text="名称" VerticalAlignment="Center" FontSize="12" Width="56" />
-                                        <TextBox Grid.Column="1" Text="{Binding SelectedAiNode.Name}" FontSize="12" PlaceholderText="例如：通义千问" />
+                                        <TextBlock Grid.Column="0" Text="名称" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" Width="56" />
+                                        <TextBox Grid.Column="1" Text="{Binding SelectedAiNode.Name}" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="例如：通义千问" />
                                     </Grid>
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                        <TextBlock Grid.Column="0" Text="接口地址" VerticalAlignment="Center" FontSize="12" Width="56" />
-                                        <TextBox Grid.Column="1" Text="{Binding SelectedAiNode.BaseUrl}" FontSize="12" PlaceholderText="https://api.openai.com/v1" />
+                                        <TextBlock Grid.Column="0" Text="接口地址" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" Width="56" />
+                                        <TextBox Grid.Column="1" Text="{Binding SelectedAiNode.BaseUrl}" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="https://api.openai.com/v1" />
                                     </Grid>
                                     <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="10">
-                                        <TextBlock Grid.Column="0" Text="模型" VerticalAlignment="Center" FontSize="12" Width="56" />
-                                        <TextBox Grid.Column="1" Text="{Binding SelectedAiNode.Model}" FontSize="12" PlaceholderText="qwen-vl-max" />
-                                        <TextBlock Grid.Column="2" Text="月额度" VerticalAlignment="Center" FontSize="12" />
+                                        <TextBlock Grid.Column="0" Text="模型" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" Width="56" />
+                                        <TextBox Grid.Column="1" Text="{Binding SelectedAiNode.Model}" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="qwen-vl-max" />
+                                        <TextBlock Grid.Column="2" Text="月额度" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
                                         <NumericUpDown Grid.Column="3"
                                                        Value="{Binding SelectedAiNode.MonthlyTokenLimit}"
                                                        Minimum="0" Maximum="100000000" Increment="10000"
-                                                       FormatString="N0" FontSize="12" Width="130" />
+                                                       FormatString="N0" FontSize="{DynamicResource UiFontSize12}" Width="130" />
                                     </Grid>
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                        <TextBlock Grid.Column="0" Text="API Key" VerticalAlignment="Center" FontSize="12" Width="56" />
-                                        <TextBox Grid.Column="1" Text="{Binding SelectedAiNode.ApiKey}" PasswordChar="*" FontSize="12" PlaceholderText="sk-..." />
+                                        <TextBlock Grid.Column="0" Text="API Key" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" Width="56" />
+                                        <TextBox Grid.Column="1" Text="{Binding SelectedAiNode.ApiKey}" PasswordChar="*" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="sk-..." />
                                     </Grid>
                                     <CheckBox Content="支持图片输入（可被 OCR 选用）"
                                               IsChecked="{Binding SelectedAiNode.SupportsVision}"
-                                              FontSize="12" />
+                                              FontSize="{DynamicResource UiFontSize12}" />
                                     <TextBlock Text="{Binding SelectedAiNode.QuotaText}"
-                                               FontSize="11"
+                                               FontSize="{DynamicResource UiFontSize11}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 </StackPanel>
                             </StackPanel>
@@ -659,7 +659,7 @@
                                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock Text="使用 AI 视觉接口识别" FontWeight="Medium" />
                                         <TextBlock Text="把图片直接发给多模态大模型，由提示词决定要做什么。适用于复杂版面、手写、公式；单次延迟与费用均高于本地模型。批量转换会自动使用同一设置。"
-                                                   FontSize="12"
+                                                   FontSize="{DynamicResource UiFontSize12}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    TextWrapping="Wrap" />
                                     </StackPanel>
@@ -672,7 +672,7 @@
 
                                 <StackPanel Spacing="10" IsVisible="{Binding ShowAiOcrSettings}">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                        <TextBlock Grid.Column="0" Text="选用节点" VerticalAlignment="Center" FontSize="12" Width="56" />
+                                        <TextBlock Grid.Column="0" Text="选用节点" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" Width="56" />
                                         <ComboBox Grid.Column="1"
                                                   ItemsSource="{Binding VisionAiNodes}"
                                                   SelectedItem="{Binding SelectedOcrAiNode}"
@@ -688,12 +688,12 @@
 
                                     <StackPanel Spacing="4">
                                         <Grid ColumnDefinitions="*,Auto">
-                                            <TextBlock Grid.Column="0" Text="识别提示词" FontSize="12" />
+                                            <TextBlock Grid.Column="0" Text="识别提示词" FontSize="{DynamicResource UiFontSize12}" />
                                             <Button Grid.Column="1"
                                                     Content="恢复默认"
                                                     Command="{Binding ResetAiOcrPromptCommand}"
                                                     Padding="8,2"
-                                                    FontSize="11"
+                                                    FontSize="{DynamicResource UiFontSize11}"
                                                     Classes="subtle" />
                                         </Grid>
                                         <TextBox Text="{Binding AiVisionPromptText}"
@@ -701,16 +701,16 @@
                                                  TextWrapping="Wrap"
                                                  MinHeight="96"
                                                  MaxHeight="160"
-                                                 FontSize="12"
+                                                 FontSize="{DynamicResource UiFontSize12}"
                                                  ScrollViewer.VerticalScrollBarVisibility="Auto" />
                                         <TextBlock Text="提示词决定输出内容：默认只做文字识别；也可以改成「提取表格并输出 CSV」「把公式转成 LaTeX」等任务。"
-                                                   FontSize="11"
+                                                   FontSize="{DynamicResource UiFontSize11}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    TextWrapping="Wrap" />
                                     </StackPanel>
 
                                     <TextBlock Text="注意：启用后所有识别（截图、批量转换、对外 HTTP 接口）都会把图片发送到所选节点，不再在本机完成。"
-                                               FontSize="11"
+                                               FontSize="{DynamicResource UiFontSize11}"
                                                Foreground="#D83B01"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
@@ -725,7 +725,7 @@
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="OCR 推理模型" FontWeight="Medium" />
                                     <TextBlock Text="{Binding ModelSelectionHint}"
-                                               FontSize="12"
+                                               FontSize="{DynamicResource UiFontSize12}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
@@ -756,11 +756,11 @@
                                 Padding="12,10"
                                 IsVisible="{Binding ShowNoModelsWarning}">
                             <Grid ColumnDefinitions="Auto,*,Auto">
-                                <TextBlock Grid.Column="0" Text="⚠️" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock Grid.Column="0" Text="⚠️" FontSize="{DynamicResource UiFontSize15}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                 <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Text="未检测到任何 OCR 模型文件" FontWeight="SemiBold" FontSize="12" />
+                                    <TextBlock Text="未检测到任何 OCR 模型文件" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" />
                                     <TextBlock Text="本程序默认不内置模型，请将随程序分发的 models 文件夹放置在与主程序同一目录下，然后点击“🔄”重新扫描。"
-                                               FontSize="11"
+                                               FontSize="{DynamicResource UiFontSize11}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
@@ -768,7 +768,7 @@
                                         Content="打开目录"
                                         Command="{Binding OpenModelsFolderCommand}"
                                         Padding="8,4"
-                                        FontSize="11"
+                                        FontSize="{DynamicResource UiFontSize11}"
                                         Margin="8,0,0,0"
                                         VerticalAlignment="Center" />
                             </Grid>
@@ -779,7 +779,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="推理加速后端 (GPU / CPU)" FontWeight="Medium" />
                                 <TextBlock Text="{Binding OcrBackendHint}"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -805,17 +805,17 @@
                             <StackPanel Spacing="2">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <TextBlock Text="当前自动选择模式："
-                                               FontSize="12"
+                                               FontSize="{DynamicResource UiFontSize12}"
                                                FontWeight="Medium"
                                                VerticalAlignment="Center" />
                                     <TextBlock Text="{Binding AutoResolvedBackendText}"
-                                               FontSize="12"
+                                               FontSize="{DynamicResource UiFontSize12}"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                VerticalAlignment="Center" />
                                 </StackPanel>
                                 <TextBlock Text="{Binding AutoResolvedReasonText, StringFormat='判定依据：{0}'}"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -826,7 +826,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="选择物理显卡 (GPU 设备)" FontWeight="Medium" />
                                 <TextBlock Text="支持在独立显卡 ([独显]) 与集成显卡 ([核显]) 之间手动指定，默认优先使用独立显卡"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -851,7 +851,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="文本检测最大长边限制" FontWeight="Medium" />
                                 <TextBlock Text="超限将等比缩放送检，字符识别仍用高清原图（推荐 1280）"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -873,7 +873,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="文字排版解析方案" FontWeight="Medium" />
                                 <TextBlock Text="{Binding SelectedTextLayoutModeDescription}"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -898,7 +898,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="闲置自动休眠释放内存" FontWeight="Medium" />
                                 <TextBlock Text="无截屏操作达到指定时长时，自动深度释放物理内存池"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -925,9 +925,9 @@
                         <!-- 标题与主开关（默认关） -->
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock Text="OCR 文本清洗" FontWeight="SemiBold" FontSize="15" />
+                                <TextBlock Text="OCR 文本清洗" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize15}" />
                                 <TextBlock Text="在识别完成后按自定义规则过滤字符，支持保留或移除指定类型文本"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -947,7 +947,7 @@
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="清洗模式" FontWeight="Medium" />
                                     <TextBlock Text="保留模式仅保留所选字符类型；移除模式剔除所选字符类型、保留其余内容"
-                                               FontSize="12"
+                                               FontSize="{DynamicResource UiFontSize12}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
@@ -968,7 +968,7 @@
                             <StackPanel Spacing="8">
                                 <TextBlock Text="规则范围配置" FontWeight="Medium" />
                                 <TextBlock Text="请勾选需要生效的字符类型："
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
                                 <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,*,*,*" Margin="0,6,0,0">
@@ -991,14 +991,14 @@
                                     CornerRadius="6"
                                     Padding="12">
                                 <StackPanel Spacing="8">
-                                    <TextBlock Text="清洗效果实时预览" FontWeight="Medium" FontSize="13" />
+                                    <TextBlock Text="清洗效果实时预览" FontWeight="Medium" FontSize="{DynamicResource UiFontSize13}" />
                                     <Grid ColumnDefinitions="Auto,*" Margin="0,2,0,0">
-                                        <TextBlock Grid.Column="0" Text="测试输入：" VerticalAlignment="Center" FontSize="12" Width="70" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <TextBox Grid.Column="1" Text="{Binding CleanPreviewInput}" FontSize="12" />
+                                        <TextBlock Grid.Column="0" Text="测试输入：" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" Width="70" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <TextBox Grid.Column="1" Text="{Binding CleanPreviewInput}" FontSize="{DynamicResource UiFontSize12}" />
                                     </Grid>
                                     <Grid ColumnDefinitions="Auto,*" Margin="0,2,0,0">
-                                        <TextBlock Grid.Column="0" Text="清洗输出：" VerticalAlignment="Center" FontSize="12" Width="70" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <TextBox Grid.Column="1" Text="{Binding CleanPreviewOutput}" IsReadOnly="True" FontSize="12" Background="{DynamicResource ControlFillColorTransparentBrush}" />
+                                        <TextBlock Grid.Column="0" Text="清洗输出：" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" Width="70" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <TextBox Grid.Column="1" Text="{Binding CleanPreviewOutput}" IsReadOnly="True" FontSize="{DynamicResource UiFontSize12}" Background="{DynamicResource ControlFillColorTransparentBrush}" />
                                     </Grid>
                                 </StackPanel>
                             </Border>
@@ -1013,14 +1013,14 @@
                         CornerRadius="8"
                         Padding="16">
                     <StackPanel Spacing="14">
-                        <TextBlock Text="翻译服务与接口额度设置" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock Text="翻译服务与接口额度设置" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize15}" />
 
                         <!-- 默认提供商与语言方向 -->
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="默认翻译提供商与语言方向" FontWeight="Medium" />
                                 <TextBlock Text="配置选区翻译默认生效的翻译接口与语言代码"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -1031,7 +1031,7 @@
                                           Width="110">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding DisplayName}" FontSize="12" />
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource UiFontSize12}" />
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
@@ -1040,7 +1040,7 @@
                                           Width="110">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding DisplayName}" FontSize="12" />
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource UiFontSize12}" />
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
@@ -1050,7 +1050,7 @@
                                           Width="110">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding DisplayName}" FontSize="12" />
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource UiFontSize12}" />
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
@@ -1063,25 +1063,25 @@
                         <Expander Header="百度翻译 API (智能双模：支持大模型 aiTextTranslate 与通用翻译，每月默认 100 万字符)" IsExpanded="True" Padding="8,6">
                             <StackPanel Spacing="10" Margin="0,4,0,0">
                                 <Grid ColumnDefinitions="140,*,140,*">
-                                    <TextBlock Grid.Column="0" Text="App ID:" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="1" Text="{Binding BaiduAppId}" Margin="0,0,12,0" FontSize="12" PlaceholderText="百度开放平台 App ID (17位数字)" />
-                                    <TextBlock Grid.Column="2" Text="密钥 (Secret Key):" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="3" Text="{Binding BaiduSecretKey}" PasswordChar="*" FontSize="12" PlaceholderText="开发者信息中的密钥" />
+                                    <TextBlock Grid.Column="0" Text="App ID:" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="1" Text="{Binding BaiduAppId}" Margin="0,0,12,0" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="百度开放平台 App ID (17位数字)" />
+                                    <TextBlock Grid.Column="2" Text="密钥 (Secret Key):" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="3" Text="{Binding BaiduSecretKey}" PasswordChar="*" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="开发者信息中的密钥" />
                                 </Grid>
                                 <Grid ColumnDefinitions="140,*">
-                                    <TextBlock Grid.Column="0" Text="API Key (Bearer):" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="1" Text="{Binding BaiduApiKey}" PasswordChar="*" FontSize="12" PlaceholderText="【API Key管理】创建的 Key (使用大模型翻译时填写)" />
+                                    <TextBlock Grid.Column="0" Text="API Key (Bearer):" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="1" Text="{Binding BaiduApiKey}" PasswordChar="*" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="【API Key管理】创建的 Key (使用大模型翻译时填写)" />
                                 </Grid>
                                 <Grid ColumnDefinitions="140,*,Auto">
-                                    <TextBlock Grid.Column="0" Text="每月字符上限:" VerticalAlignment="Center" FontSize="12" />
+                                    <TextBlock Grid.Column="0" Text="每月字符上限:" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
                                     <NumericUpDown Grid.Column="1" Value="{Binding BaiduMonthlyLimit}" Minimum="0" Maximum="10000000" Increment="50000" FormatString="N0" Margin="0,0,12,0" />
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding BaiduUsedCount, StringFormat='当月已用: {0:N0} 字符'}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                        <Button Content="重置计数" Command="{Binding ResetBaiduUsedCountCommand}" Padding="8,4" FontSize="11" />
+                                        <TextBlock Text="{Binding BaiduUsedCount, StringFormat='当月已用: {0:N0} 字符'}" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                        <Button Content="重置计数" Command="{Binding ResetBaiduUsedCountCommand}" Padding="8,4" FontSize="{DynamicResource UiFontSize11}" />
                                     </StackPanel>
                                 </Grid>
                                 <TextBlock Text="* 提示：优先使用大模型翻译；若仅配置了密钥或遇到 52003 未授权，系统会自动无缝回退至通用翻译 (MD5 签名) 确保可用。"
-                                           FontSize="11"
+                                           FontSize="{DynamicResource UiFontSize11}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                         </Expander>
@@ -1090,15 +1090,15 @@
                         <Expander Header="谷歌翻译 API (Cloud Translation API NMT，每月默认 50 万字符)" IsExpanded="False" Padding="8,6">
                             <StackPanel Spacing="10" Margin="0,4,0,0">
                                 <Grid ColumnDefinitions="140,*">
-                                    <TextBlock Grid.Column="0" Text="Google API Key:" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="1" Text="{Binding GoogleApiKey}" PasswordChar="*" FontSize="12" PlaceholderText="Google Cloud API 密钥" />
+                                    <TextBlock Grid.Column="0" Text="Google API Key:" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="1" Text="{Binding GoogleApiKey}" PasswordChar="*" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="Google Cloud API 密钥" />
                                 </Grid>
                                 <Grid ColumnDefinitions="140,*,Auto">
-                                    <TextBlock Grid.Column="0" Text="每月字符上限:" VerticalAlignment="Center" FontSize="12" />
+                                    <TextBlock Grid.Column="0" Text="每月字符上限:" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
                                     <NumericUpDown Grid.Column="1" Value="{Binding GoogleMonthlyLimit}" Minimum="0" Maximum="10000000" Increment="50000" FormatString="N0" Margin="0,0,12,0" />
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding GoogleUsedCount, StringFormat='当月已用: {0:N0} 字符'}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                        <Button Content="重置计数" Command="{Binding ResetGoogleUsedCountCommand}" Padding="8,4" FontSize="11" />
+                                        <TextBlock Text="{Binding GoogleUsedCount, StringFormat='当月已用: {0:N0} 字符'}" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                        <Button Content="重置计数" Command="{Binding ResetGoogleUsedCountCommand}" Padding="8,4" FontSize="{DynamicResource UiFontSize11}" />
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -1109,12 +1109,12 @@
                             <StackPanel Spacing="10" Margin="0,4,0,0">
                                 <StackPanel Spacing="4">
                                     <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Grid.Column="0" Text="翻译提示词模板" FontSize="12" />
+                                        <TextBlock Grid.Column="0" Text="翻译提示词模板" FontSize="{DynamicResource UiFontSize12}" />
                                         <Button Grid.Column="1"
                                                 Content="恢复默认"
                                                 Command="{Binding ResetAiTranslatePromptCommand}"
                                                 Padding="8,2"
-                                                FontSize="11"
+                                                FontSize="{DynamicResource UiFontSize11}"
                                                 Classes="subtle" />
                                     </Grid>
                                     <TextBox Text="{Binding AiTranslatePromptText}"
@@ -1122,10 +1122,10 @@
                                              TextWrapping="Wrap"
                                              MinHeight="96"
                                              MaxHeight="160"
-                                             FontSize="12"
+                                             FontSize="{DynamicResource UiFontSize12}"
                                              ScrollViewer.VerticalScrollBarVisibility="Auto" />
                                     <TextBlock Text="支持宏变量：{TargetLanguage}（目标语言名称）、{SourceLanguage}（源语言名称）。可自定义口吻、专业术语约束或格式要求。"
-                                               FontSize="11"
+                                               FontSize="{DynamicResource UiFontSize11}"
                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
@@ -1136,21 +1136,21 @@
                         <Expander Header="火山引擎翻译 API (支持自然语言、小说等多领域，HMAC-SHA256 V4 鉴权，每月默认 200 万字符)" IsExpanded="False" Padding="8,6">
                             <StackPanel Spacing="10" Margin="0,4,0,0">
                                 <Grid ColumnDefinitions="140,*,140,*">
-                                    <TextBlock Grid.Column="0" Text="AccessKey (AK):" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="1" Text="{Binding VolcengineAccessKey}" Margin="0,0,12,0" FontSize="12" PlaceholderText="火山引擎 AccessKey" />
-                                    <TextBlock Grid.Column="2" Text="SecretKey (SK):" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="3" Text="{Binding VolcengineSecretKey}" PasswordChar="*" FontSize="12" PlaceholderText="火山引擎 SecretKey" />
+                                    <TextBlock Grid.Column="0" Text="AccessKey (AK):" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="1" Text="{Binding VolcengineAccessKey}" Margin="0,0,12,0" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="火山引擎 AccessKey" />
+                                    <TextBlock Grid.Column="2" Text="SecretKey (SK):" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="3" Text="{Binding VolcengineSecretKey}" PasswordChar="*" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="火山引擎 SecretKey" />
                                 </Grid>
                                 <Grid ColumnDefinitions="140,*">
-                                    <TextBlock Grid.Column="0" Text="服务地域 (Region):" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="1" Text="{Binding VolcengineRegion}" FontSize="12" PlaceholderText="cn-north-1 (华北1)" />
+                                    <TextBlock Grid.Column="0" Text="服务地域 (Region):" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="1" Text="{Binding VolcengineRegion}" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="cn-north-1 (华北1)" />
                                 </Grid>
                                 <Grid ColumnDefinitions="140,*,Auto">
-                                    <TextBlock Grid.Column="0" Text="每月字符上限:" VerticalAlignment="Center" FontSize="12" />
+                                    <TextBlock Grid.Column="0" Text="每月字符上限:" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
                                     <NumericUpDown Grid.Column="1" Value="{Binding VolcengineMonthlyLimit}" Minimum="0" Maximum="10000000" Increment="50000" FormatString="N0" Margin="0,0,12,0" />
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding VolcengineUsedCount, StringFormat='当月已用: {0:N0} 字符'}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                        <Button Content="重置计数" Command="{Binding ResetVolcengineUsedCountCommand}" Padding="8,4" FontSize="11" />
+                                        <TextBlock Text="{Binding VolcengineUsedCount, StringFormat='当月已用: {0:N0} 字符'}" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                        <Button Content="重置计数" Command="{Binding ResetVolcengineUsedCountCommand}" Padding="8,4" FontSize="{DynamicResource UiFontSize11}" />
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -1160,21 +1160,21 @@
                         <Expander Header="阿里云机器翻译 API (通用版/电商版，ROA 签名鉴权，每月默认 100 万字符)" IsExpanded="False" Padding="8,6">
                             <StackPanel Spacing="10" Margin="0,4,0,0">
                                 <Grid ColumnDefinitions="140,*,140,*">
-                                    <TextBlock Grid.Column="0" Text="AccessKey ID:" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="1" Text="{Binding AliyunAccessKeyId}" Margin="0,0,12,0" FontSize="12" PlaceholderText="阿里云 AccessKeyId" />
-                                    <TextBlock Grid.Column="2" Text="AccessKey Secret:" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="3" Text="{Binding AliyunAccessKeySecret}" PasswordChar="*" FontSize="12" PlaceholderText="阿里云 AccessKeySecret" />
+                                    <TextBlock Grid.Column="0" Text="AccessKey ID:" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="1" Text="{Binding AliyunAccessKeyId}" Margin="0,0,12,0" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="阿里云 AccessKeyId" />
+                                    <TextBlock Grid.Column="2" Text="AccessKey Secret:" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="3" Text="{Binding AliyunAccessKeySecret}" PasswordChar="*" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="阿里云 AccessKeySecret" />
                                 </Grid>
                                 <Grid ColumnDefinitions="140,*">
-                                    <TextBlock Grid.Column="0" Text="服务接入地址:" VerticalAlignment="Center" FontSize="12" />
-                                    <TextBox Grid.Column="1" Text="{Binding AliyunApiEndpoint}" FontSize="12" PlaceholderText="http://mt.cn-hangzhou.aliyuncs.com/api/translate/web/general" />
+                                    <TextBlock Grid.Column="0" Text="服务接入地址:" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
+                                    <TextBox Grid.Column="1" Text="{Binding AliyunApiEndpoint}" FontSize="{DynamicResource UiFontSize12}" PlaceholderText="http://mt.cn-hangzhou.aliyuncs.com/api/translate/web/general" />
                                 </Grid>
                                 <Grid ColumnDefinitions="140,*,Auto">
-                                    <TextBlock Grid.Column="0" Text="每月字符上限:" VerticalAlignment="Center" FontSize="12" />
+                                    <TextBlock Grid.Column="0" Text="每月字符上限:" VerticalAlignment="Center" FontSize="{DynamicResource UiFontSize12}" />
                                     <NumericUpDown Grid.Column="1" Value="{Binding AliyunMonthlyLimit}" Minimum="0" Maximum="10000000" Increment="50000" FormatString="N0" Margin="0,0,12,0" />
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding AliyunUsedCount, StringFormat='当月已用: {0:N0} 字符'}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                        <Button Content="重置计数" Command="{Binding ResetAliyunUsedCountCommand}" Padding="8,4" FontSize="11" />
+                                        <TextBlock Text="{Binding AliyunUsedCount, StringFormat='当月已用: {0:N0} 字符'}" FontSize="{DynamicResource UiFontSize11}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                        <Button Content="重置计数" Command="{Binding ResetAliyunUsedCountCommand}" Padding="8,4" FontSize="{DynamicResource UiFontSize11}" />
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -1189,7 +1189,7 @@
                         CornerRadius="8"
                         Padding="16">
                     <StackPanel Spacing="14">
-                        <TextBlock Text="配置文件与日志服务" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock Text="配置文件与日志服务" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize15}" />
 
                         <!-- 软件数据根目录 -->
                         <Grid ColumnDefinitions="*,Auto">
@@ -1197,7 +1197,7 @@
                                 <TextBlock Text="软件数据根目录 (%LocalAppData%\ShawMuOCR)" FontWeight="Medium" />
                                 <TextBox Text="{Binding AppDataDirectory}"
                                          IsReadOnly="True"
-                                         FontSize="12"
+                                         FontSize="{DynamicResource UiFontSize12}"
                                          Margin="0,6,0,0"
                                          VerticalAlignment="Center" />
                             </StackPanel>
@@ -1220,7 +1220,7 @@
                                 <TextBlock Text="配置文件路径 (settings.json)" FontWeight="Medium" />
                                 <TextBox Text="{Binding SettingsFilePath}"
                                          IsReadOnly="True"
-                                         FontSize="12"
+                                         FontSize="{DynamicResource UiFontSize12}"
                                          Margin="0,6,0,0"
                                          VerticalAlignment="Center" />
                             </StackPanel>
@@ -1245,7 +1245,7 @@
                                           FontWeight="Medium" />
                                 <TextBox Text="{Binding LogDirectory}"
                                          IsReadOnly="True"
-                                         FontSize="12"
+                                         FontSize="{DynamicResource UiFontSize12}"
                                          Margin="0,6,0,0"
                                          VerticalAlignment="Center" />
                             </StackPanel>
@@ -1264,7 +1264,7 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="日志定期自动清理" FontWeight="Medium" />
                                 <TextBlock Text="定时扫描并自动清理超过保留期限的历史日志文件，避免长期运行无节制占用磁盘空间"
-                                           FontSize="12"
+                                           FontSize="{DynamicResource UiFontSize12}"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </StackPanel>
@@ -1304,12 +1304,12 @@
                 BoxShadow="0 8 24 #30000000">
             <StackPanel Spacing="14">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Text="↺" FontSize="18" FontWeight="Bold" Foreground="#D97706" VerticalAlignment="Center" />
-                    <TextBlock Text="确认恢复默认设置" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="↺" FontSize="{DynamicResource UiFontSize18}" FontWeight="Bold" Foreground="#D97706" VerticalAlignment="Center" />
+                    <TextBlock Text="确认恢复默认设置" FontSize="{DynamicResource UiFontSize15}" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <TextBlock Text="确定要将所有设置还原为初始默认值吗？快捷键、识别模型、界面主题、调度配置等将恢复为出厂状态。"
-                           FontSize="12"
+                           FontSize="{DynamicResource UiFontSize12}"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                            TextWrapping="Wrap" />
 
@@ -1323,9 +1323,9 @@
                         <CheckBox IsChecked="{Binding ResetClearApiCredentials}"
                                   Content="同时清除 API 密钥与凭据配置"
                                   FontWeight="Medium"
-                                  FontSize="12" />
+                                  FontSize="{DynamicResource UiFontSize12}" />
                         <TextBlock Text="勾选将一并清空百度、谷歌、OpenAI 等翻译 API Key 与 Token；默认不勾选以保留您的密钥资产。"
-                                   FontSize="11"
+                                   FontSize="{DynamicResource UiFontSize11}"
                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                    TextWrapping="Wrap"
                                    Margin="28,0,0,0" />

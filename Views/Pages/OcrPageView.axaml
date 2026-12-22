@@ -19,8 +19,8 @@
                 <Grid Grid.Column="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,16,0" VerticalAlignment="Center">
                     <!-- 状态 -->
                     <DockPanel Grid.Column="0" LastChildFill="True" Margin="0,0,12,0" VerticalAlignment="Center">
-                        <TextBlock DockPanel.Dock="Left" Text="状态: " Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding StatusMessage}" FontSize="12"
+                        <TextBlock DockPanel.Dock="Left" Text="状态: " Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding StatusMessage}" FontSize="{DynamicResource UiFontSize12}"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTip.Tip="{Binding StatusMessage}"
                                    VerticalAlignment="Center" />
@@ -28,14 +28,14 @@
 
                     <!-- 耗时 -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,0,12,0" VerticalAlignment="Center">
-                        <TextBlock Text="耗时:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding ElapsedText}" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Text="耗时:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ElapsedText}" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <!-- 字数 -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <TextBlock Text="字数:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding CharCount}" FontWeight="SemiBold" FontSize="12"
+                        <TextBlock Text="字数:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CharCount}" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}"
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -49,8 +49,8 @@
                             Padding="12,6"
                             ToolTip.Tip="直接对当前预览区中的图像重新执行一次 OCR 文字识别">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <TextBlock Text="🔄" FontSize="11" VerticalAlignment="Center" />
-                            <TextBlock Text="重新识别" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="🔄" FontSize="{DynamicResource UiFontSize11}" VerticalAlignment="Center" />
+                            <TextBlock Text="重新识别" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
@@ -58,7 +58,7 @@
                     <Button Command="{Binding OpenFileCommand}"
                             Padding="12,6"
                             ToolTip.Tip="打开本地图片或 PDF 文档进行文字识别">
-                        <TextBlock Text="打开文件" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Text="打开文件" FontWeight="SemiBold" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                     </Button>
 
                     <!-- 辅助操作: 复制全文 -->
@@ -106,10 +106,10 @@
                     <Border Grid.Row="0" Padding="12,8"
                             Background="{DynamicResource SubtleFillColorSecondaryBrush}">
                         <DockPanel LastChildFill="True">
-                            <TextBlock DockPanel.Dock="Left" Text="识别文本 (可直接编辑修改)" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock DockPanel.Dock="Left" Text="识别文本 (可直接编辑修改)" FontSize="{DynamicResource UiFontSize12}" VerticalAlignment="Center" />
                             <TextBlock DockPanel.Dock="Right"
                                        Text="{Binding CharCount, StringFormat='共 {0} 字符'}"
-                                       FontSize="11"
+                                       FontSize="{DynamicResource UiFontSize11}"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        VerticalAlignment="Center" />
                         </DockPanel>
@@ -121,7 +121,7 @@
                              TextWrapping="Wrap"
                              BorderThickness="0"
                              Background="Transparent"
-                             FontSize="14"
+                             FontSize="{DynamicResource UiFontSize14}"
                              Padding="12" />
                 </Grid>
             </Border>
